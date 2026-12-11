@@ -2,16 +2,11 @@
 import { useEffect, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { errorText } from "@/lib/error-text";
+import { Field, FormMessage, SubmitButton } from "@/components/ui/form";
 import ResidentSteps from "@/components/ui/resident-steps";
 import { roleHome } from "@/api/navigation";
 import { loginUser, logoutUser, getCurrentUser, type CurrentUser } from "@/api/auth";
-
-// 把錯誤變成給使用者看的文字
-function errorText(error: unknown, fallback: string) {
-  if (error instanceof TypeError) return "無法連線，請確認網路後再試。";
-  if (error instanceof Error) return error.message;
-  return fallback;
-}
 
 export default function LoginPage() {
   const router = useRouter();
@@ -79,8 +74,6 @@ export default function LoginPage() {
     }
   }
 
-  const inputClass = "mt-1 w-full rounded border px-3 py-2";
-
   return (
     <main className="mx-auto w-full max-w-md p-8">
       <h1 className="text-2xl font-bold">登入</h1>
@@ -111,25 +104,10 @@ export default function LoginPage() {
       )}
 
       <form className="mt-6 space-y-4" onSubmit={handleLogin}>
-        <label className="block">
-          Email
-          <input className={inputClass} name="email" type="email" autoComplete="username" maxLength={255} required />
-        </label>
-        <label className="block">
-          密碼
-          <input className={inputClass} name="password" type="password" autoComplete="current-password" required />
-        </label>
-
-        {error && <p role="alert" className="text-red-600">{error}</p>}
-        {notice && <p role="status" className="text-teal-700">{notice}</p>}
-
-        <button
-          type="submit"
-          disabled={busy || checking}
-          className="w-full rounded bg-teal-700 px-4 py-2 text-white disabled:opacity-50"
-        >
-          {busy ? "處理中…" : "登入"}
-        </button>
+        <Field label="Email" name="email" type="email" autoComplete="username" maxLength={255} required />
+        <Field label="密碼" name="password" type="password" autoComplete="current-password" required />
+        <FormMessage error={error} notice={notice} />
+        <SubmitButton disabled={busy || checking}>{busy ? "處理中…" : "登入"}</SubmitButton>
       </form>
 
       <p className="mt-4">

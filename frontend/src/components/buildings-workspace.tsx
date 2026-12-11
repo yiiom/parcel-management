@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/error-text";
 import Link from "next/link";
 import { useEffect, useState, type SubmitEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -46,13 +47,7 @@ export default function BuildingsPage() {
       } catch (err) {
         if (!ignore) {
           // 連線失敗顯示中文，其他錯誤保留後端提供的訊息
-          setError(
-            err instanceof TypeError
-              ? "無法連線，請確認網路後重新整理。"
-              : err instanceof Error
-                ? err.message
-                : "無法載入大樓列表。",
-          );
+          setError(errorText(err, "無法載入大樓列表。", "無法連線，請確認網路後重新整理。"));
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -147,13 +142,7 @@ export default function BuildingsPage() {
       }
     } catch (err) {
       // 新增失敗時保留輸入內容，連線錯誤使用中文提示，方便重試
-      setError(
-        err instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : err instanceof Error
-            ? err.message
-            : "新增大樓失敗。",
-      );
+      setError(errorText(err, "新增大樓失敗。"));
     } finally {
       setSaving(false);
     }

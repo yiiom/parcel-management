@@ -1,5 +1,6 @@
 "use client"; // 這個頁面需要狀態與瀏覽器端資料讀取，因此使用 Client Component
 
+import { errorText } from "@/lib/error-text";
 import { useEffect, useState, type SubmitEvent } from "react"; // 管理載入流程、畫面狀態與表單送出事件型別
 import Link from "next/link"; // 提供頁面之間的導覽連結
 import { useRouter } from "next/navigation"; // 用程式控制跳轉頁面
@@ -111,13 +112,7 @@ export default function BuildingAdminsPage() {
         setBuildings(allBuildings); // 全部成功讀取後，才更新選單資料
       } catch (err) {
         if (!ignore) {
-          setError(
-            err instanceof TypeError
-              ? "無法連線，請確認網路後再試。" // fetch 連線失敗時的提示
-              : err instanceof Error
-                ? err.message // 顯示 API 函式拋出的錯誤，例如無權限
-                : "無法載入管理員列表。", // 無法辨識錯誤時的備用提示
-          );
+          setError(errorText(err, "無法載入管理員列表。"));
         }
       } finally {
         // 無論成功或失敗，請求結束後都停止顯示載入中
@@ -406,13 +401,7 @@ export default function BuildingAdminsPage() {
       }
     } catch (err) {
       // 建立失敗時保留表單輸入，方便修正
-      setError(
-        err instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : err instanceof Error
-            ? err.message
-            : "建立管理員失敗，請稍後再試。",
-      );
+      setError(errorText(err, "建立管理員失敗，請稍後再試。"));
     } finally {
       setSaving(false); // 無論成功或失敗，都結束送出狀態
     }

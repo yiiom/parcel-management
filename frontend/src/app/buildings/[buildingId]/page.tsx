@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/error-text";
 import { useEffect, useRef, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -66,13 +67,7 @@ function BuildingDetail({ buildingId }: { buildingId: string }) {
         setPhone(data.phone ?? "");
       } catch (err) {
         if (!ignore) {
-          setError(
-            err instanceof TypeError
-              ? "無法連線，請確認網路後再試。"
-              : err instanceof Error
-                ? err.message
-                : "無法載入大樓資料。",
-          );
+          setError(errorText(err, "無法載入大樓資料。"));
         }
       } finally {
         if (!ignore) setLoading(false);
@@ -135,13 +130,7 @@ function BuildingDetail({ buildingId }: { buildingId: string }) {
       setSuccess("大樓資料已更新。");
     } catch (err) {
       // 儲存失敗時保留輸入，方便修正或重試
-      setError(
-        err instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : err instanceof Error
-            ? err.message
-            : "修改大樓資料失敗。",
-      );
+      setError(errorText(err, "修改大樓資料失敗。"));
     } finally {
       setSaving(false);
     }
@@ -163,9 +152,7 @@ function BuildingDetail({ buildingId }: { buildingId: string }) {
       setSuccess("大樓已刪除。");
       router.replace("/buildings");
     } catch (cause) {
-      setError(cause instanceof TypeError
-        ? "連線中斷，無法確認是否已刪除。請返回列表重新查詢，系統不會自動重送。"
-        : cause instanceof Error ? cause.message : "刪除失敗，請重新查詢。");
+      setError(errorText(cause, "刪除失敗，請重新查詢。", "連線中斷，無法確認是否已刪除。請返回列表重新查詢，系統不會自動重送。"));
       setConfirmDelete(false);
       setShowDelete(false);
       // 刪除前可能新增了關聯資料；重新查詢可刪除狀態，失敗時先隱藏刪除區。

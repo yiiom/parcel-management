@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/error-text";
 import { useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useAccount } from "@/components/app-frame";
@@ -70,13 +71,7 @@ export default function ProfilePage() {
       setSuccessMessage("個人資料已更新。");
     } catch (error) {
       // 修改失敗時保留輸入，方便修正或重試
-      setErrorMessage(
-        error instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : error instanceof Error
-            ? error.message
-            : "修改失敗，請稍後再試。",
-      );
+      setErrorMessage(errorText(error, "修改失敗，請稍後再試。"));
     } finally {
       setIsSaving(false);
     }
