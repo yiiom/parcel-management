@@ -1,7 +1,9 @@
 "use client"; // 這個頁面需要處理瀏覽器中的表單事件
+import { errorText } from "@/lib/error-text";
 import { useState, type FormEvent } from "react"; // 管理畫面狀態與表單事件型別
 import { registerResident } from "@/api/auth"; // 匯入註冊 API 函式
 import Link from "next/link";
+import { Field, FormMessage, SubmitButton } from "@/components/ui/form";
 import ResidentSteps from "@/components/ui/resident-steps";
 
 export default function RegisterPage() {
@@ -49,19 +51,11 @@ export default function RegisterPage() {
       setSuccessMessage("註冊成功，請使用剛才的帳號密碼登入。");
     } catch (error) {
       // 網路連線失敗與後端拒絕註冊，分別顯示提示
-      setErrorMessage(
-        error instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : error instanceof Error
-            ? error.message
-            : "註冊失敗，請稍後再試。",
-      );
+      setErrorMessage(errorText(error, "註冊失敗，請稍後再試。"));
     } finally {
       setIsSubmitting(false); // 無論成功或失敗，都解除送出中狀態
     }
   }
-  // 四個輸入框共用的外觀樣式
-  const inputClass = "mt-1 w-full rounded border px-3 py-2";
 
   return (
     <main className="mx-auto w-full max-w-md p-8 resident-onboarding">
@@ -78,79 +72,13 @@ export default function RegisterPage() {
 
       {/* 表單送出時，執行 handleSubmit 呼叫後端 */}
       <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
-        {/* label 包住 input，讓欄位名稱與輸入框建立關聯 */}
-        <label className="block">
-          姓名
-          <input
-            className={inputClass}
-            name="name"
-            type="text"
-            autoComplete="name"
-            required
-          />
-        </label>
-
-        <label className="block">
-          Email
-          <input
-            className={inputClass}
-            name="email"
-            type="email"
-            autoComplete="email"
-            maxLength={255}
-            required
-          />
-        </label>
-
-        <label className="block">
-          聯絡電話
-          <input
-            className={inputClass}
-            name="phone"
-            type="tel"
-            autoComplete="tel"
-            required
-          />
-        </label>
-
-        <label className="block">
-          密碼（8～128 個字元）
-          <input
-            className={inputClass}
-            name="password"
-            type="password"
-            autoComplete="new-password"
-            required
-          />
-        </label>
-
-        <label className="block">
-          確認密碼
-          <input className={inputClass} name="confirm_password" type="password" autoComplete="new-password" required />
-        </label>
-
-        {/* 有錯誤時顯示，並通知螢幕閱讀器 */}
-        {errorMessage && (
-          <p role="alert" className="text-red-600">
-            {errorMessage}
-          </p>
-        )}
-
-        {/* 註冊成功後顯示提示 */}
-        {successMessage && (
-          <p role="status" className="text-teal-700">
-            {successMessage}
-          </p>
-        )}
-
-        {/* 送出期間停用按鈕 */}
-        <button
-          type="submit"
-          disabled={isSubmitting}
-          className="w-full rounded bg-teal-700 px-4 py-2 text-white disabled:opacity-50"
-        >
-          {isSubmitting ? "註冊中…" : "建立住戶帳號"}
-        </button>
+        <Field label="姓名" name="name" type="text" autoComplete="name" required />
+        <Field label="Email" name="email" type="email" autoComplete="email" maxLength={255} required />
+        <Field label="聯絡電話" name="phone" type="tel" autoComplete="tel" required />
+        <Field label="密碼（8～128 個字元）" name="password" type="password" autoComplete="new-password" required />
+        <Field label="確認密碼" name="confirm_password" type="password" autoComplete="new-password" required />
+        <FormMessage error={errorMessage} notice={successMessage} />
+        <SubmitButton disabled={isSubmitting}>{isSubmitting ? "註冊中…" : "建立住戶帳號"}</SubmitButton>
       </form>
       <p className="mt-4"><Link href="/login" className="text-teal-700 underline">已有帳號？前往登入</Link></p>
       </>}

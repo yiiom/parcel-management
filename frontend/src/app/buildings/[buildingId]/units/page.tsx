@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/error-text";
 import { useEffect, useState, type SubmitEvent } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -64,13 +65,7 @@ function UnitList({ buildingId }: { buildingId: string }) {
       } catch (err) {
         if (ignore) return;
 
-        setError(
-          err instanceof TypeError
-            ? "無法連線，請確認網路後再試。"
-            : err instanceof Error
-              ? err.message
-              : "無法載入戶別列表。",
-        );
+        setError(errorText(err, "無法載入戶別列表。"));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -164,13 +159,7 @@ function UnitList({ buildingId }: { buildingId: string }) {
         return;
       }
       // 重複戶號或連線失敗時保留輸入，讓使用者修正或重試
-      setFormError(
-        err instanceof TypeError
-          ? "無法連線，請確認網路後再試。"
-          : err instanceof Error
-            ? err.message
-            : "新增戶別失敗。",
-      );
+      setFormError(errorText(err, "新增戶別失敗。"));
     } finally {
       setSaving(false); // 成功或失敗都解除送出鎖定
     }
@@ -248,10 +237,7 @@ function UnitList({ buildingId }: { buildingId: string }) {
         return;
       }
       // 重複戶號或斷線時保留編輯內容，方便修正或重試
-      setEditError(
-        err instanceof TypeError ? "無法連線，請確認網路後再試。"
-          : err instanceof Error ? err.message : "修改戶別失敗。",
-      );
+      setEditError(errorText(err, "修改戶別失敗。"));
     } finally {
       setSaving(false);
     }

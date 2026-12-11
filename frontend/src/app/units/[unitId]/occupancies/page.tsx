@@ -1,5 +1,6 @@
 "use client";
 
+import { errorText } from "@/lib/error-text";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
@@ -108,13 +109,7 @@ function OccupancyList({ unitId }: { unitId: string }) {
       } catch (err) {
         if (ignore) return;
 
-        setError(
-          err instanceof TypeError
-            ? "無法連線，請確認網路後再試。"
-            : err instanceof Error
-              ? err.message
-              : "無法載入入住紀錄。",
-        );
+        setError(errorText(err, "無法載入入住紀錄。"));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -188,12 +183,8 @@ function OccupancyList({ unitId }: { unitId: string }) {
       if (err instanceof OccupancyApiError && err.status === 409) {
         setHasActive(true);
       }
-      setCreateError(
-        err instanceof TypeError
-          // 連線中斷時，請求可能已抵達後端，先查列表確認結果
-          ? "無法確認建立結果，請確認網路後重新載入列表，再決定是否重試。"
-          : err instanceof Error ? err.message : "建立入住失敗。",
-      );
+      // 連線中斷時，請求可能已抵達後端，所以提示先查列表確認結果
+      setCreateError(errorText(err, "建立入住失敗。", "無法確認建立結果，請確認網路後重新載入列表，再決定是否重試。"));
     } finally {
       // 成功或失敗都解除建立鎖定
       setCreating(false);
