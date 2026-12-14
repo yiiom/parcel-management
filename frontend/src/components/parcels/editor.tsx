@@ -1,5 +1,6 @@
 "use client";
 
+import { ApiError, toApiError } from "@/api/http";
 import {
   useCallback,
   useRef,
@@ -12,8 +13,6 @@ import {
   createParcel,
   getSourceOccupancy,
   updateParcel,
-  toParcelError,
-  ParcelApiError,
   type Parcel,
   type ParcelInput,
   type ParcelUpdate,
@@ -106,7 +105,7 @@ function ParcelForm({
 
   const [choosing, setChoosing] = useState(!original);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ParcelApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
 
   const [warning, setWarning] = useState<{
     input: ParcelInput;
@@ -126,7 +125,7 @@ function ParcelForm({
 
   function makeInput(): ParcelInput {
     if (!target) {
-      throw new ParcelApiError(
+      throw new ApiError(
         422,
         "TARGET_REQUIRED",
         "請選擇有效入住。",
@@ -136,7 +135,7 @@ function ParcelForm({
     const recipient = draft.recipient_name.trim();
 
     if (!recipient || Array.from(recipient).length > 100) {
-      throw new ParcelApiError(
+      throw new ApiError(
         422,
         "RECIPIENT_FORMAT",
         "收件人姓名須為 1～100 個字元。",
@@ -149,7 +148,7 @@ function ParcelForm({
       "storage_location",
     ] as const) {
       if (Array.from(draft[key].trim()).length > 100) {
-        throw new ParcelApiError(
+        throw new ApiError(
           422,
           "TEXT_TOO_LONG",
           "物流公司、單號及存放位置各限 100 個字元。",
@@ -217,7 +216,7 @@ function ParcelForm({
 
       onSaved(result);
     } catch (cause) {
-      const failure = toParcelError(cause);
+      const failure = toApiError(cause);
 
       if (
         !original &&

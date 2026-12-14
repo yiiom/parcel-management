@@ -1,16 +1,13 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import { useRouter } from "next/navigation";
 import {
   useRef,
   useState,
   type SubmitEvent,
 } from "react";
-import {
-  createPickupVerification,
-  toPickupError,
-  type PickupApiError,
-} from "@/api/pickups";
+import { createPickupVerification } from "@/api/pickups";
 import { useAccount } from "@/components/app-frame";
 import { PageState } from "@/components/ui/common";
 import {
@@ -30,7 +27,7 @@ export default function ManagerPickup({
   const [code, setCode] = useState("");
   const [createdId, setCreatedId] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<PickupApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [blockedUntil, setBlockedUntil] = useState(0);
 
   const lockRef = useRef(false);
@@ -69,7 +66,7 @@ export default function ManagerPickup({
       // 網址只保存驗證編號，取件碼不進入網址或瀏覽器儲存。
       router.replace(`/pickup?verification=${result.id}`);
     } catch (cause) {
-      const failure = toPickupError(cause);
+      const failure = toApiError(cause);
       setError(failure);
 
       if (failure.status === 429) {

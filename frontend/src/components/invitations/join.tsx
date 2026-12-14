@@ -1,14 +1,9 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import { useRef, useState, type SubmitEvent } from "react";
 import { getAccount } from "@/api/account";
-import {
-  joinUnit,
-  verifyInvitation,
-  toInvitationError,
-  type InvitationApiError,
-  type InvitationVerified,
-} from "@/api/invitations";
+import { joinUnit, verifyInvitation, type InvitationVerified } from "@/api/invitations";
 import { useAccount } from "@/components/app-frame";
 import { PageState } from "@/components/ui/common";
 import ResidentSteps from "@/components/ui/resident-steps";
@@ -19,7 +14,7 @@ export default function JoinInvitation() {
   const [code, setCode] = useState("");
   const [preview, setPreview] = useState<InvitationVerified | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<InvitationApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [blockedUntil, setBlockedUntil] = useState(0);
   const locked = useRef(false);
   const now = useClock();
@@ -37,7 +32,7 @@ export default function JoinInvitation() {
   );
 
   function showError(cause: unknown) {
-    const failure = toInvitationError(cause);
+    const failure = toApiError(cause);
     setError(failure);
 
     if (failure.status === 429) {
@@ -99,7 +94,7 @@ export default function JoinInvitation() {
       setPreview(null);
       goHome();
     } catch (cause) {
-      const failure = toInvitationError(cause);
+      const failure = toApiError(cause);
 
       if (failure.status === 0 || failure.status >= 500) {
         // 回應遺失時，加入可能已成功。只查自己的最新資格確認結果。

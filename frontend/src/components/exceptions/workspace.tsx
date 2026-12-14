@@ -1,5 +1,6 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import Link from "next/link";
 import {
   useCallback,
@@ -14,10 +15,6 @@ import {
   resolveParcelException,
   type ExceptionContext,
 } from "@/api/exceptions";
-import {
-  toParcelError,
-  type ParcelApiError,
-} from "@/api/parcels";
 import { useAccount } from "@/components/app-frame";
 import {
   Query,
@@ -125,7 +122,7 @@ function ExceptionForm({
 
   const [returnedChecked, setReturnedChecked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ParcelApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [message, setMessage] = useState("");
 
   // 寫入結果不明時，必須先核對最新資料，再自行決定是否重新操作。
@@ -160,7 +157,7 @@ function ExceptionForm({
     } catch (cause) {
       // 查詢失敗時隱藏舊資料；表單輸入仍保留在 state。
       setContext(null);
-      setError(toParcelError(cause));
+      setError(toApiError(cause));
     } finally {
       lockRef.current = false;
       setBusy(false);
@@ -226,7 +223,7 @@ function ExceptionForm({
       });
     } catch (cause) {
       setContext(null);
-      setError(toParcelError(cause));
+      setError(toApiError(cause));
     } finally {
       lockRef.current = false;
       setBusy(false);
@@ -308,7 +305,7 @@ function ExceptionForm({
         );
       }
     } catch (cause) {
-      const failure = toParcelError(cause);
+      const failure = toApiError(cause);
 
       setError(failure);
       setConfirmation(null);
@@ -338,7 +335,7 @@ function ExceptionForm({
           setContext(await getExceptionContext(parcelId));
         } catch (readFailure) {
           setContext(null);
-          setError(toParcelError(readFailure));
+          setError(toApiError(readFailure));
         }
       }
     } finally {

@@ -221,6 +221,7 @@
 
 - 步驟 2A 共用小工具（頁面層，不動 API 層）：新增 `src/lib/error-text.ts` 的 `errorText`，取代 6 個頁面、1 個元件內共 13 處重複的「斷線／後端訊息／備用文字」判斷，三處原本特殊的斷線提示改以第三個參數保留；新增 `src/components/ui/form.tsx` 的 `Field`、`FormMessage`、`SubmitButton`，用在登入與註冊頁（登入 140→118 行、註冊 159→87 行）。畫面與文字不變。
 - `eslint src`、`tsc --noEmit` 通過；`npm run build` 編譯與頁面產生通過，但連續執行時曾間歇出現 `SecurityFatalError`（Next.js 版本安全性公告檢查，非本次程式造成，重跑即通過），未升級套件。**使用者瀏覽器確認尚待完成**（登入、登出、註冊、個人資料、大樓／戶別／入住／管理員頁的錯誤提示）。2B（共用請求函式，動 API 層）尚未開始。
+- 步驟 2B 共用請求函式（API 層）：依使用者決定採較好懂的版本。新增 `src/api/http.ts`（單一錯誤類別 `ApiError`、`toApiError`、`sendRequest`），取代邀請／包裹／搬離／領取四份 `request()` 與三種錯誤類別，使用處一併改名。後端有給訊息時文字不變；後端未給訊息、斷線、回應讀不出來的備用文字統一為一套。以模擬 `fetch` 確認成功、讀不出回應、429、500、409 重複包裹、斷線的結果；`eslint src`、`tsc --noEmit`、`npm run build` 通過（`SecurityFatalError` 仍間歇出現）。**使用者瀏覽器確認尚待完成**（包裹、例外處理、領取、搬離、邀請）。原始 `fetch` 的其他 API 檔留待後續步驟。
 
 ### 2026-10-15 D-26 DB／後端交付
 

@@ -1,5 +1,6 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import {
   useCallback,
   useEffect,
@@ -8,10 +9,6 @@ import {
   type ReactNode,
   type RefObject,
 } from "react";
-import {
-  toInvitationError,
-  type InvitationApiError,
-} from "@/api/invitations";
 import { RequestError } from "@/components/invitations/shared";
 import { PageState } from "@/components/ui/common";
 
@@ -60,7 +57,7 @@ export default function ReviewedOperation<T>({
   const [backgroundChecking, setBackgroundChecking] = useState(false);
   const visibleBusy = busy && !backgroundChecking;
   const [error, setError] =
-    useState<InvitationApiError | null>(null);
+    useState<ApiError | null>(null);
   const [message, setMessage] = useState("");
 
   const aliveRef = useRef(true);
@@ -104,7 +101,7 @@ export default function ReviewedOperation<T>({
         setData(null);
         setReviewVersion(null);
         setChecked(false);
-        setError(toInvitationError(cause));
+        setError(toApiError(cause));
       }
     } finally {
       lockRef.current = false;
@@ -169,7 +166,7 @@ export default function ReviewedOperation<T>({
     } catch (cause) {
       if (aliveRef.current) {
         setData(null);
-        setError(toInvitationError(cause));
+        setError(toApiError(cause));
       }
     } finally {
       lockRef.current = false;
@@ -230,7 +227,7 @@ export default function ReviewedOperation<T>({
     } catch (cause) {
       if (!aliveRef.current) return;
 
-      const failure = toInvitationError(cause);
+      const failure = toApiError(cause);
 
       setError(failure);
       setData(null);
@@ -253,7 +250,7 @@ export default function ReviewedOperation<T>({
           apply(current);
         } catch (readFailure) {
           if (aliveRef.current) {
-            setError(toInvitationError(readFailure));
+            setError(toApiError(readFailure));
           }
         }
       }
