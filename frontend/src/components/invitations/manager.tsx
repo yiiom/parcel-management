@@ -1,5 +1,6 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import {
   useCallback,
   useRef,
@@ -11,8 +12,6 @@ import {
   createInviteCode,
   deactivateInviteCode,
   getInviteCodes,
-  toInvitationError,
-  type InvitationApiError,
   type InviteCode,
   type InviteCodeCreated,
 } from "@/api/invitations";
@@ -81,7 +80,7 @@ function InviteWorkspace({
   const [action, setAction] = useState<Action | null>(null);
   const [created, setCreated] = useState<InviteCodeCreated | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<InvitationApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
   const [notice, setNotice] = useState("");
   const [copyNotice, setCopyNotice] = useState("");
   const locked = useRef(false);
@@ -125,7 +124,7 @@ function InviteWorkspace({
       refresh();
     } catch (cause) {
       // 失敗不顯示成功，也不自動重送寫入。
-      setError(toInvitationError(cause));
+      setError(toApiError(cause));
     } finally {
       locked.current = false;
       setBusy(false);

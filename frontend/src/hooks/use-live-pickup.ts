@@ -1,20 +1,17 @@
 "use client";
 
+import { ApiError, toApiError } from "@/api/http";
 import {
   useCallback,
   useEffect,
   useRef,
   useState,
 } from "react";
-import {
-  PickupApiError,
-  toPickupError,
-  type PickupSnapshot,
-} from "@/api/pickups";
+import { type PickupSnapshot } from "@/api/pickups";
 
 type State = {
   data: PickupSnapshot | null;
-  error: PickupApiError | null;
+  error: ApiError | null;
   checking: boolean;
   backgroundChecking: boolean;
 };
@@ -94,7 +91,7 @@ export function useLivePickup(
         document.hidden ||
         (!manual && pausedRef.current)
       ) {
-        throw new PickupApiError(
+        throw new ApiError(
           0,
           "READ_CANCELLED",
           "查詢已暫停。",
@@ -123,7 +120,7 @@ export function useLivePickup(
           !mountedRef.current ||
           generation !== generationRef.current
         ) {
-          throw new PickupApiError(
+          throw new ApiError(
             0,
             "STALE_READ",
             "查詢結果已失效。",
@@ -147,7 +144,7 @@ export function useLivePickup(
 
         return data;
       } catch (cause) {
-        const error = toPickupError(cause);
+        const error = toApiError(cause);
 
         if (
           mountedRef.current &&

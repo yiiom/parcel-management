@@ -1,15 +1,12 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import Link from "next/link";
 import {
   useEffect,
   useState,
   type ReactNode,
 } from "react";
-import {
-  InvitationApiError,
-  toInvitationError,
-} from "@/api/invitations";
 import { PageState } from "@/components/ui/common";
 
 export function formatTime(value: string | null) {
@@ -42,7 +39,7 @@ export function RequestError({
   error,
   onRetry,
 }: {
-  error: InvitationApiError;
+  error: ApiError;
   onRetry?: () => void;
 }) {
   useEffect(() => {
@@ -100,7 +97,7 @@ function QueryAttempt<T>({
   onRetry,
 }: QueryProps<T> & { onRetry: () => void }) {
   const [data, setData] = useState<T | null>(null);
-  const [error, setError] = useState<InvitationApiError | null>(null);
+  const [error, setError] = useState<ApiError | null>(null);
 
   useEffect(() => {
     let ignore = false;
@@ -110,7 +107,7 @@ function QueryAttempt<T>({
         if (!ignore) setData(result);
       },
       (cause: unknown) => {
-        if (!ignore) setError(toInvitationError(cause));
+        if (!ignore) setError(toApiError(cause));
       },
     );
 

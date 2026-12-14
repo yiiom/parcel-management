@@ -1,11 +1,6 @@
+import { ApiError, toApiError } from "@/api/http";
 import type { Occupancy } from "@/api/occupancies";
-import {
-  getParcel,
-  getSourceOccupancy,
-  ParcelApiError,
-  toParcelError,
-  type Parcel,
-} from "@/api/parcels";
+import { getParcel, getSourceOccupancy, type Parcel } from "@/api/parcels";
 
 export type ExceptionContext = {
   parcel: Parcel;
@@ -43,7 +38,7 @@ export async function getExceptionContext(
     latest.status !== parcel.status ||
     latest.active_verification_id !== parcel.active_verification_id
   ) {
-    throw new ParcelApiError(
+    throw new ApiError(
       409,
       "STATE_CHANGED",
       "包裹資料已變更，請重新查詢並核對。",
@@ -66,7 +61,7 @@ async function writeException(
   const baseUrl = process.env.NEXT_PUBLIC_API_URL;
 
   if (baseUrl === undefined) {
-    throw new ParcelApiError(
+    throw new ApiError(
       0,
       "CONFIG_ERROR",
       "系統連線設定不完整。",
@@ -86,7 +81,7 @@ async function writeException(
     });
   } catch (cause) {
     // 寫入可能已完成；呼叫端必須重新查詢，不能自動重送。
-    throw toParcelError(cause);
+    throw toApiError(cause);
   }
 
   const result: unknown = await response.json().catch(() => null);
@@ -95,7 +90,7 @@ async function writeException(
     const error =
       result && typeof result === "object" ? result : {};
 
-    throw new ParcelApiError(
+    throw new ApiError(
       response.status,
       "code" in error && typeof error.code === "string"
         ? error.code
@@ -107,7 +102,7 @@ async function writeException(
   }
 
   if (result === null) {
-    throw new ParcelApiError(
+    throw new ApiError(
       0,
       "INVALID_RESPONSE",
       "無法讀取操作結果，請先重新查詢，不要直接重送。",
@@ -124,7 +119,7 @@ export function reportParcelException(
   const value = reason.trim();
 
   if (!value) {
-    throw new ParcelApiError(
+    throw new ApiError(
       422,
       "EMPTY_EXCEPTION_REASON",
       "請填寫異常原因，不能只有空白。",
@@ -147,7 +142,7 @@ export function resolveParcelException(
   const value = note.trim();
 
   if (!value) {
-    throw new ParcelApiError(
+    throw new ApiError(
       422,
       "EMPTY_RESOLUTION_NOTE",
       "請填寫處理結果，不能只有空白。",
@@ -156,7 +151,7 @@ export function resolveParcelException(
 
   // 再做執行期白名單檢查，不能藉此直接標成已簽收。
   if (status !== "pending" && status !== "returned") {
-    throw new ParcelApiError(
+    throw new ApiError(
       422,
       "INVALID_RESOLUTION_STATUS",
       "處理結果只能選擇恢復待領或實際退回物流。",

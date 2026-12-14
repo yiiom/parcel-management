@@ -1,5 +1,6 @@
 "use client";
 
+import { type ApiError, toApiError } from "@/api/http";
 import Link from "next/link";
 import {
   useCallback,
@@ -13,8 +14,6 @@ import {
   cancelPickupVerification,
   confirmPickup,
   loadPickupSnapshot,
-  toPickupError,
-  type PickupApiError,
   type PickupSnapshot,
 } from "@/api/pickups";
 import { useAccount } from "@/components/app-frame";
@@ -71,7 +70,7 @@ function SessionContent({
   const [cancelOpen, setCancelOpen] = useState(false);
   const [message, setMessage] = useState("");
   const [copyMessage, setCopyMessage] = useState("");
-  const [writeError, setWriteError] = useState<PickupApiError | null>(
+  const [writeError, setWriteError] = useState<ApiError | null>(
     null,
   );
 
@@ -243,7 +242,7 @@ function SessionContent({
       // 成功回應後仍重新檢查權限與結果，不直接保留舊成功畫面。
       await live.refresh();
     } catch (cause) {
-      const failure = toPickupError(cause);
+      const failure = toApiError(cause);
       setAcceptedVersion(null);
       live.clear();
 
@@ -271,7 +270,7 @@ function SessionContent({
           setWriteError(failure);
         }
       } catch (readFailure) {
-        setWriteError(toPickupError(readFailure));
+        setWriteError(toApiError(readFailure));
       }
     } finally {
       actionLockRef.current = false;
