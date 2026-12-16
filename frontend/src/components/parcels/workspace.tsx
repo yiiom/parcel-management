@@ -3,7 +3,6 @@
 import Link from "next/link";
 import {
   useCallback,
-  useEffect,
   useState,
   type SubmitEvent,
 } from "react";
@@ -16,42 +15,13 @@ import {
 } from "@/api/parcels";
 import { useAccount } from "@/components/app-frame";
 import { UnitPicker } from "@/components/invitations/selectors";
-import { Query, formatTime } from "@/components/invitations/shared";
+import { Query } from "@/components/invitations/shared";
 import { PageState, Pagination } from "@/components/ui/common";
 import ParcelEditor from "./editor";
 import ParcelDetail from "./detail";
-import { ParcelSummary, ParcelBadge, parcelStatusNames } from "./view";
+import { parcelStatusNames } from "./view";
+import { ManagerParcelTable, ManagerTotals, ParcelCard, ResidentPendingCount } from "./list-parts";
 import { getResidentExceptions } from "./resident-exceptions";
-
-const dashboardStatuses: ParcelStatus[] = ["pending", "picked_up", "exception"];
-
-function ResidentPendingCount() {
-  const [total, setTotal] = useState<number | null>(null);
-
-  useEffect(() => {
-    let active = true;
-    void getParcels({ status: "pending" }, 1).then(
-      (result) => { if (active) setTotal(result.total); },
-      () => { if (active) setTotal(null); },
-    );
-    return () => { active = false; };
-  }, []);
-
-  return total === null ? null : <span className="badge resident-pending-count">{total}</span>;
-}
-
-function ManagerTotals({ revision, onSelect }: { revision: number; onSelect: (status: ParcelStatus) => void }) {
-  const load = useCallback(async () => Promise.all(
-    dashboardStatuses.map(async (status) => ({ status, total: (await getParcels({ status }, 1)).total })),
-  ), []);
-  return <Query key={revision} load={load}>{(totals) => (
-    <section className="manager-totals" aria-label="全棟包裹統計">
-      {totals.map(({ status, total }) => <button type="button" className="manager-total" key={status} onClick={() => onSelect(status)}>
-        <span>{parcelStatusNames[status]}</span><strong>{total}<small> 件包裹</small></strong>
-      </button>)}
-    </section>
-  )}</Query>;
-}
 
 export default function ParcelWorkspace({
   exceptionMode = false,
@@ -61,17 +31,16 @@ export default function ParcelWorkspace({
   const { account, building } = useAccount();
   const manager = account.user.role === "building_admin";
 
+  // 各角色一進來的預設分類：異常頁看異常、管理員看全部、住戶看待領取
+  const defaultStatus: ParcelStatus | "" = exceptionMode ? "exception" : manager ? "" : "pending";
+  const defaultFilters: ParcelFilters = defaultStatus ? { status: defaultStatus } : {};
+
   const [keyword, setKeyword] = useState("");
-  // 住戶預設待領取；異常分類合併呈現異常與退回，管理員維持原篩選。
-  const [status, setStatus] = useState<ParcelStatus | "">(
-    exceptionMode ? "exception" : manager ? "" : "pending",
-  );
+  const [status, setStatus] = useState<ParcelStatus | "">(defaultStatus);
   const [unit, setUnit] = useState<Unit | null>(null);
   const [choosingUnit, setChoosingUnit] = useState(false);
 
-  const [filters, setFilters] = useState<ParcelFilters>(() =>
-    exceptionMode ? { status: "exception" } : manager ? {} : { status: "pending" },
-  );
+  const [filters, setFilters] = useState<ParcelFilters>(defaultFilters);
   const [page, setPage] = useState(1);
   const [revision, setRevision] = useState(0);
   const [notice, setNotice] = useState("");
@@ -263,13 +232,11 @@ export default function ParcelWorkspace({
               className="button"
               onClick={() => {
                 setKeyword("");
-                setStatus(exceptionMode ? "exception" : manager ? "" : "pending");
+                setStatus(defaultStatus);
                 setUnit(null);
 
                 // 清除後回到各角色頁面的預設分類。
-                setFilters(
-                  exceptionMode ? { status: "exception" } : manager ? {} : { status: "pending" },
-                );
+                setFilters(defaultFilters);
 
                 setPage(1);
                 setNotice("");
@@ -336,42 +303,11 @@ export default function ParcelWorkspace({
               />
             )}
 
-            {manager && result.items.length > 0 && <div className="manager-table-scroll">
-              <table className="manager-parcel-table parcels-table">
-                <caption className="sr-only">包裹列表，依登記時間由新到舊排列</caption>
-                <thead><tr><th scope="col">收件人／戶別</th><th scope="col">物流／單號</th><th scope="col">登記時間</th><th scope="col">狀態</th><th scope="col">操作</th></tr></thead>
-                <tbody>{result.items.map((parcel) => <tr key={parcel.id}>
-                  <td><strong>{parcel.recipient_name}</strong><small>{parcel.unit_label} · 包裹 #{parcel.id}</small></td>
-                  <td>{parcel.courier || "未填物流公司"}<small>{parcel.tracking_number || "未填單號"}</small></td>
-                  <td>{formatTime(parcel.created_at)}</td>
-                  <td><ParcelBadge status={parcel.status} />{parcel.status === "pending" && parcel.active_verification_id !== null && <small>等待住戶確認</small>}</td>
-                  <td><button className="button button-quiet" type="button" aria-label={`查看包裹 #${parcel.id} 詳情`} onClick={() => openDetail(parcel.id)}>查看</button></td>
-                </tr>)}</tbody>
-              </table>
-            </div>}
+            {manager && result.items.length > 0 && <ManagerParcelTable parcels={result.items} onOpen={openDetail} />}
 
             <div className={manager ? "manager-mobile-parcels form-stack" : "resident-parcel-cards"}>
             {result.items.map((parcel) => (
-              <article key={parcel.id} className="panel">
-                {manager ? <ParcelSummary parcel={parcel} /> : <div className="resident-parcel-info">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h2>{parcel.recipient_name}</h2>
-                    <ParcelBadge status={parcel.status} />
-                  </div>
-                  <p>{parcel.courier || "未填物流公司"} · {parcel.tracking_number || "未填單號"}</p>
-                  <p className="muted">登記時間 {formatTime(parcel.created_at)}</p>
-                  {parcel.status === "pending" && parcel.active_verification_id !== null && <p className="muted">等待住戶確認</p>}
-                </div>}
-                <div className="actions">
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => openDetail(parcel.id)}
-                  >
-                    查看詳情
-                  </button>
-                </div>
-              </article>
+              <ParcelCard key={parcel.id} parcel={parcel} manager={manager} onOpen={openDetail} />
             ))}
             </div>
 
