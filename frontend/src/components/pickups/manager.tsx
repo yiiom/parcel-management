@@ -16,6 +16,58 @@ import {
 } from "@/components/invitations/shared";
 import PickupSession from "./session";
 
+// 輸入六位數取件碼的畫面
+function CodeEntry({ code, error, remaining, busy, onType, onSubmit }: {
+  code: string;
+  error: ApiError | null;
+  remaining: number;
+  busy: boolean;
+  onType: (value: string) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+}) {
+  return (
+    <section className="panel narrow-panel form-stack">
+      {error && <RequestError error={error} />}
+
+      {error && (error.status === 0 || error.status >= 500) && (
+        <p className="notice notice-warning">
+          驗證可能已建立，請先核對現場及包裹狀態。
+          同一管理員重試有效碼會取得原本仍有效的驗證。
+        </p>
+      )}
+
+      {remaining > 0 && (
+        <p role="status" className="notice">
+          取件驗證暫停，請於約 {remaining} 秒後再試。
+        </p>
+      )}
+
+      <form onSubmit={onSubmit}>
+        <fieldset disabled={busy || remaining > 0} className="form-stack">
+          <label>
+            六位數字取件碼
+            <input
+              type="text"
+              inputMode="numeric"
+              autoComplete="off"
+              pattern="[0-9]{6}"
+              minLength={6}
+              maxLength={6}
+              required
+              value={code}
+              onChange={(event) => onType(event.target.value)}
+            />
+          </label>
+
+          <button type="submit" className="button button-primary">
+            {busy ? "驗證中…" : "驗證取件碼"}
+          </button>
+        </fieldset>
+      </form>
+    </section>
+  );
+}
+
 export default function ManagerPickup({
   initialVerificationId,
 }: {
@@ -97,55 +149,17 @@ export default function ManagerPickup({
           verificationId={activeId}
         />
       ) : (
-        <section className="panel narrow-panel form-stack">
-          {error && <RequestError error={error} />}
-
-          {error &&
-            (error.status === 0 || error.status >= 500) && (
-              <p className="notice notice-warning">
-                驗證可能已建立，請先核對現場及包裹狀態。
-                同一管理員重試有效碼會取得原本仍有效的驗證。
-              </p>
-            )}
-
-          {remaining > 0 && (
-            <p role="status" className="notice">
-              取件驗證暫停，請於約 {remaining} 秒後再試。
-            </p>
-          )}
-
-          <form onSubmit={verify}>
-            <fieldset
-              disabled={busy || remaining > 0}
-              className="form-stack"
-            >
-              <label>
-                六位數字取件碼
-                <input
-                  type="text"
-                  inputMode="numeric"
-                  autoComplete="off"
-                  pattern="[0-9]{6}"
-                  minLength={6}
-                  maxLength={6}
-                  required
-                  value={code}
-                  onChange={(event) => {
-                    setCode(event.target.value);
-                    setError(null);
-                  }}
-                />
-              </label>
-
-              <button
-                type="submit"
-                className="button button-primary"
-              >
-                {busy ? "驗證中…" : "驗證取件碼"}
-              </button>
-            </fieldset>
-          </form>
-        </section>
+        <CodeEntry
+          code={code}
+          error={error}
+          remaining={remaining}
+          busy={busy}
+          onType={(value) => {
+            setCode(value);
+            setError(null);
+          }}
+          onSubmit={verify}
+        />
       )}
     </main>
   );

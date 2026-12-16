@@ -224,6 +224,7 @@
 - 步驟 2B 共用請求函式（API 層）：依使用者決定採較好懂的版本。新增 `src/api/http.ts`（單一錯誤類別 `ApiError`、`toApiError`、`sendRequest`），取代邀請／包裹／搬離／領取四份 `request()` 與三種錯誤類別，使用處一併改名。後端有給訊息時文字不變；後端未給訊息、斷線、回應讀不出來的備用文字統一為一套。以模擬 `fetch` 確認成功、讀不出回應、429、500、409 重複包裹、斷線的結果；`eslint src`、`tsc --noEmit`、`npm run build` 通過（`SecurityFatalError` 仍間歇出現）。**使用者瀏覽器確認尚待完成**（包裹、例外處理、領取、搬離、邀請）。原始 `fetch` 的其他 API 檔留待後續步驟。
 - 步驟 3 簡單頁面：個人資料頁 `app/profile/page.tsx` 160→101 行，改用 `Field`、`FormMessage`、`SubmitButton`，合併重複的 `user` 狀態；角色首頁 `components/account-home.tsx` 120→86 行，刪除永遠走不到的住戶／管理員重複分支（畫面不變）；加入邀請 `components/invitations/join.tsx` 拆成 `CodeForm`、`ConfirmJoin` 兩個小元件並抽出 `isLive`，主流程不變（245→270 行，總行數增加但每段更短）。錯誤頁、找不到頁各約 15 行，維持原樣；公開首頁（landing）為純展示且樣式剛穩定，本步不動。`eslint src`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（個人資料修改、住戶加入戶別全流程、管理員等待分配畫面）。
 - 步驟 4A 包裹頁（拆小元件，不改流程與畫面）：`parcels/editor.tsx` 的欄位檢查與「只送有變動欄位」移到 `editor-helpers.ts`，重複登記警告與「結果不確定」提醒拆成 `DuplicateWarning`、`UncertainNotice`（451→380 行）；`parcels/workspace.tsx` 的預設篩選只寫一次，列表元件移到 `list-parts.tsx`（422→359 行）；`parcels/detail.tsx` 拆出 `ParcelFacts`、`ManagerActions`。防重複送出、結果不確定與重複包裹確認等商業防護邏輯原封不動。`eslint src`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（管理員登記／更正包裹、重複單號確認、包裹列表與篩選、住戶看包裹、包裹詳情）。4B 領取、4C 搬離、4D 邀請與成員尚未開始。
+- 步驟 4B 領取頁（拆小元件，不改流程與畫面）：`pickups/history.tsx` 拆出 `DateFilters`、`ReceiptTable`（304→322 行，因小元件需寫參數說明，主函式變短）；`pickups/manager.tsx` 拆出 `CodeEntry`（152→166 行）。取件碼輸入、429 暫停倒數、結果不確定提示等邏輯原封不動；`pickups/session.tsx`（645 行）屬步驟 5。`eslint src`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（簽收紀錄篩選與詳情、管理員輸入取件碼驗證）。
 
 ### 2026-10-15 D-26 DB／後端交付
 
