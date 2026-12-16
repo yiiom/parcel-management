@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useRef } from "react";
+import { useCallback, useRef, type ReactNode } from "react";
 import {
   exitRequested,
   hasMembership,
@@ -86,57 +86,77 @@ export default function HouseholdWorkspace() {
           >
             {(data, refreshControl) => (
               data.member ? (
-                <section className="panel form-stack">
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <h2 className="min-w-0 wrap-anywhere">
-                        {data.member.building_name}・
-                        {data.member.unit_label}
-                      </h2>
-                      <Badge tone={data.member.status === "exit_requested" ? "amber" : "green"}>
-                        {data.member.status === "exit_requested"
-                          ? "等待管理員確認退出"
-                          : "有效入住資格"}
-                      </Badge>
-                    </div>
-                    {refreshControl}
-                  </div>
-
-                  <dl className="detail-grid">
-                    <dt>住戶</dt>
-                    <dd>{data.userName}</dd>
-                    <dt>入住編號</dt>
-                    <dd>{data.member.occupancy_id}</dd>
-                    <dt>加入時間</dt>
-                    <dd>{formatTime(data.member.joined_at)}</dd>
-                    <dt>申請退出時間</dt>
-                    <dd>
-                      {formatTime(data.member.exit_requested_at)}
-                    </dd>
-                  </dl>
-
-                  <p>
-                    {data.member.status === "exit_requested"
-                      ? "申請已存在，不需重複送出；目前仍可查看包裹與確認簽收。"
-                      : "如已準備搬離，可提出退出申請。"}
-                  </p>
-                </section>
+                <MemberPanel
+                  data={data}
+                  member={data.member}
+                  refreshControl={refreshControl}
+                />
               ) : (
-                <>
-                  {refreshControl}
-                  <PageState
-                    kind="empty"
-                    title="目前沒有有效入住資格"
-                  >
-                    <p>資格取消後不能查看原入住的包裹與簽收紀錄。</p>
-                    <Link href="/join">使用新的有效邀請碼加入戶別</Link>
-                  </PageState>
-                </>
+                <NoMembership refreshControl={refreshControl} />
               )
             )}
           </ReviewedOperation>
         )}
       </Query>
     </main>
+  );
+}
+
+// 有入住資格時：戶別、狀態、明細與提示文字。
+function MemberPanel({
+  data,
+  member,
+  refreshControl,
+}: {
+  data: ResidentState;
+  member: NonNullable<ResidentState["member"]>;
+  refreshControl: ReactNode;
+}) {
+  const requested = member.status === "exit_requested";
+
+  return (
+    <section className="panel form-stack">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <h2 className="min-w-0 wrap-anywhere">
+            {member.building_name}・{member.unit_label}
+          </h2>
+          <Badge tone={requested ? "amber" : "green"}>
+            {requested ? "等待管理員確認退出" : "有效入住資格"}
+          </Badge>
+        </div>
+        {refreshControl}
+      </div>
+
+      <dl className="detail-grid">
+        <dt>住戶</dt>
+        <dd>{data.userName}</dd>
+        <dt>入住編號</dt>
+        <dd>{member.occupancy_id}</dd>
+        <dt>加入時間</dt>
+        <dd>{formatTime(member.joined_at)}</dd>
+        <dt>申請退出時間</dt>
+        <dd>{formatTime(member.exit_requested_at)}</dd>
+      </dl>
+
+      <p>
+        {requested
+          ? "申請已存在，不需重複送出；目前仍可查看包裹與確認簽收。"
+          : "如已準備搬離，可提出退出申請。"}
+      </p>
+    </section>
+  );
+}
+
+// 沒有有效資格時的空白提示。
+function NoMembership({ refreshControl }: { refreshControl: ReactNode }) {
+  return (
+    <>
+      {refreshControl}
+      <PageState kind="empty" title="目前沒有有效入住資格">
+        <p>資格取消後不能查看原入住的包裹與簽收紀錄。</p>
+        <Link href="/join">使用新的有效邀請碼加入戶別</Link>
+      </PageState>
+    </>
   );
 }
