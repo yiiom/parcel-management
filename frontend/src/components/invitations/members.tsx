@@ -68,45 +68,17 @@ function MemberResults({ buildingId, exitMode }: { buildingId: number; exitMode:
 
   return (
     <main className="member-directory form-stack">
-      <div className="panel toolbar member-filters">
-        <div className="member-unit-filter">
-          <span>戶別</span>
-          <button
-            type="button"
-            className="button"
-            aria-label={`選擇戶別，目前為${unit?.label ?? "全部戶別"}`}
-            aria-expanded={selecting}
-            onClick={() => setSelecting((value) => !value)}
-          >
-            {unit?.label ?? "全部戶別"} <span aria-hidden="true">▾</span>
-          </button>
-        </div>
-        <label>
-          資格狀態
-          <select
-            value={status}
-            onChange={(event) => {
-              setStatus(event.target.value as Membership["status"] | "");
-              setPage(1);
-            }}
-          >
-            <option value="">全部狀態</option>
-            <option value="active">有效成員</option>
-            <option value="exit_requested">等待退出確認</option>
-            <option value="revoked">資格已取消</option>
-          </select>
-        </label>
-
-        <button
-          type="button"
-          className="button member-refresh"
-          aria-label="更新名單"
-          title="更新名單"
-          onClick={() => setRevision((value) => value + 1)}
-        >
-          <span aria-hidden="true">↻</span>
-        </button>
-      </div>
+      <MemberFilters
+        unit={unit}
+        selecting={selecting}
+        status={status}
+        onToggleUnit={() => setSelecting((value) => !value)}
+        onStatus={(value) => {
+          setStatus(value);
+          setPage(1);
+        }}
+        onRefresh={() => setRevision((value) => value + 1)}
+      />
 
       {selecting && (
         <UnitPicker
@@ -124,58 +96,11 @@ function MemberResults({ buildingId, exitMode }: { buildingId: number; exitMode:
             )}
 
             {result.items.length > 0 && (
-              <table className="member-table" role="table" aria-label={exitMode ? "退出處理名單" : "住戶名單"}>
-                <thead role="rowgroup">
-                  <tr role="row">
-                    {["住戶", "戶別", "入住編號", "加入時間", "資格狀態", "操作"].map((heading) => (
-                      <th key={heading} scope="col" role="columnheader">{heading}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {result.items.map((member) => (
-                    <tr key={member.id} role="row">
-                      <th scope="row" role="rowheader">{member.user_name}</th>
-                      <td role="cell">
-                        <MemberFieldLabel>戶別</MemberFieldLabel>
-                        {member.building_name}・{member.unit_label}
-                      </td>
-                      <td role="cell">
-                        <MemberFieldLabel>入住編號</MemberFieldLabel>
-                        {member.occupancy_id}
-                      </td>
-                      <td role="cell">
-                        <MemberFieldLabel>加入時間</MemberFieldLabel>
-                        {formatTime(member.joined_at)}
-                      </td>
-                      <td role="cell">
-                        <Badge tone={statusTones[member.status]}>
-                          {statusLabels[member.status]}
-                        </Badge>
-                        {member.exit_requested_at && (
-                          <p className="muted">申請退出：{formatTime(member.exit_requested_at)}</p>
-                        )}
-                        {member.left_at && (
-                          <p className="muted">資格取消：{formatTime(member.left_at)}</p>
-                        )}
-                      </td>
-                      <td role="cell">
-                        {member.status === "revoked" ? "—" : (
-                          <button
-                            type="button"
-                            className="button"
-                            onClick={() => setSelected(member)}
-                          >
-                            {member.status === "exit_requested"
-                              ? "確認搬離並取消資格"
-                              : "處理搬離"}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <MemberTable
+                members={result.items}
+                exitMode={exitMode}
+                onSelect={setSelected}
+              />
             )}
 
             {page === 1 && result.total <= result.page_size ? (
@@ -211,6 +136,130 @@ function MemberResults({ buildingId, exitMode }: { buildingId: number; exitMode:
         <Link href="/move-outs/end">結束整戶入住</Link>。
       </p>
     </main>
+  );
+}
+
+// 名單上方的篩選列：戶別、資格狀態、更新按鈕。
+function MemberFilters({
+  unit,
+  selecting,
+  status,
+  onToggleUnit,
+  onStatus,
+  onRefresh,
+}: {
+  unit: Unit | null;
+  selecting: boolean;
+  status: Membership["status"] | "";
+  onToggleUnit: () => void;
+  onStatus: (value: Membership["status"] | "") => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <div className="panel toolbar member-filters">
+      <div className="member-unit-filter">
+        <span>戶別</span>
+        <button
+          type="button"
+          className="button"
+          aria-label={`選擇戶別，目前為${unit?.label ?? "全部戶別"}`}
+          aria-expanded={selecting}
+          onClick={onToggleUnit}
+        >
+          {unit?.label ?? "全部戶別"} <span aria-hidden="true">▾</span>
+        </button>
+      </div>
+      <label>
+        資格狀態
+        <select
+          value={status}
+          onChange={(event) =>
+            onStatus(event.target.value as Membership["status"] | "")
+          }
+        >
+          <option value="">全部狀態</option>
+          <option value="active">有效成員</option>
+          <option value="exit_requested">等待退出確認</option>
+          <option value="revoked">資格已取消</option>
+        </select>
+      </label>
+
+      <button
+        type="button"
+        className="button member-refresh"
+        aria-label="更新名單"
+        title="更新名單"
+        onClick={onRefresh}
+      >
+        <span aria-hidden="true">↻</span>
+      </button>
+    </div>
+  );
+}
+
+// 住戶名單表格；每列右側的按鈕開啟搬離處理視窗。
+function MemberTable({
+  members,
+  exitMode,
+  onSelect,
+}: {
+  members: Membership[];
+  exitMode: boolean;
+  onSelect: (member: Membership) => void;
+}) {
+  return (
+    <table className="member-table" role="table" aria-label={exitMode ? "退出處理名單" : "住戶名單"}>
+      <thead role="rowgroup">
+        <tr role="row">
+          {["住戶", "戶別", "入住編號", "加入時間", "資格狀態", "操作"].map((heading) => (
+            <th key={heading} scope="col" role="columnheader">{heading}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {members.map((member) => (
+          <tr key={member.id} role="row">
+            <th scope="row" role="rowheader">{member.user_name}</th>
+            <td role="cell">
+              <MemberFieldLabel>戶別</MemberFieldLabel>
+              {member.building_name}・{member.unit_label}
+            </td>
+            <td role="cell">
+              <MemberFieldLabel>入住編號</MemberFieldLabel>
+              {member.occupancy_id}
+            </td>
+            <td role="cell">
+              <MemberFieldLabel>加入時間</MemberFieldLabel>
+              {formatTime(member.joined_at)}
+            </td>
+            <td role="cell">
+              <Badge tone={statusTones[member.status]}>
+                {statusLabels[member.status]}
+              </Badge>
+              {member.exit_requested_at && (
+                <p className="muted">申請退出：{formatTime(member.exit_requested_at)}</p>
+              )}
+              {member.left_at && (
+                <p className="muted">資格取消：{formatTime(member.left_at)}</p>
+              )}
+            </td>
+            <td role="cell">
+              {member.status === "revoked" ? "—" : (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => onSelect(member)}
+                >
+                  {member.status === "exit_requested"
+                    ? "確認搬離並取消資格"
+                    : "處理搬離"}
+                </button>
+              )}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
 

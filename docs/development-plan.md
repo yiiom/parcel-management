@@ -226,6 +226,7 @@
 - 步驟 4A 包裹頁（拆小元件，不改流程與畫面）：`parcels/editor.tsx` 的欄位檢查與「只送有變動欄位」移到 `editor-helpers.ts`，重複登記警告與「結果不確定」提醒拆成 `DuplicateWarning`、`UncertainNotice`（451→380 行）；`parcels/workspace.tsx` 的預設篩選只寫一次，列表元件移到 `list-parts.tsx`（422→359 行）；`parcels/detail.tsx` 拆出 `ParcelFacts`、`ManagerActions`。防重複送出、結果不確定與重複包裹確認等商業防護邏輯原封不動。`eslint src`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（管理員登記／更正包裹、重複單號確認、包裹列表與篩選、住戶看包裹、包裹詳情）。4B 領取、4C 搬離、4D 邀請與成員尚未開始。
 - 步驟 4B 領取頁（拆小元件，不改流程與畫面）：`pickups/history.tsx` 拆出 `DateFilters`、`ReceiptTable`（304→322 行，因小元件需寫參數說明，主函式變短）；`pickups/manager.tsx` 拆出 `CodeEntry`（152→166 行）。取件碼輸入、429 暫停倒數、結果不確定提示等邏輯原封不動；`pickups/session.tsx`（645 行）屬步驟 5。`eslint src`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（簽收紀錄篩選與詳情、管理員輸入取件碼驗證）。
 - 步驟 4C 搬離頁（拆小元件，不改流程與畫面）：`move-outs/end.tsx` 拆出 `OccupancyCard`、`EndSummary`、`EndedNextSteps`（375→412 行）；`revoke.tsx` 拆出 `RevokeImpactPreview`、`RevokeSummary`（145→162 行）；`household.tsx` 拆出 `MemberPanel`、`NoMembership`（142→162 行）。行數增加是因小元件需寫參數說明，主函式變短。`review.tsx`（核對、鎖定、結果不確定的防重複送出機制）完全未改。`eslint`、`tsc --noEmit`、`npm run build` 通過（build 偶發 Next.js 安全公告檢查訊息，重跑即過）。**使用者瀏覽器確認尚待完成**（管理員結束整戶入住、取消成員資格；住戶查看戶別與申請退出）。
+- 步驟 4D 邀請碼與住戶名單（拆小元件，不改流程與畫面）：`invitations/manager.tsx` 拆出 `OccupancyHeader`、`InviteCard`、`ActionModal`、`CreatedModal`（323→418 行）；`members.tsx` 拆出 `MemberFilters`、`MemberTable`（219→268 行）。行數增加是因小元件需寫參數說明，主函式變短。送出鎖定（locked）、失敗不自動重送、明碼只顯示一次等邏輯原封不動；`selectors.tsx`、`shared.tsx` 未改。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（產生／停用邀請碼、明碼視窗與複製、住戶名單篩選與搬離處理）。
 
 ### 2026-10-15 D-26 DB／後端交付
 
