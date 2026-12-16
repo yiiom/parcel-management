@@ -132,23 +132,11 @@ function OccupancyChoices({
             )}
 
             {result.items.map((occupancy) => (
-              <article key={occupancy.id} className="panel">
-                <h3>
-                  {occupancy.ended_at ? "歷史入住" : "目前入住"}
-                  ・#{occupancy.id}
-                </h3>
-                <p>開始：{formatTime(occupancy.started_at)}</p>
-                <p>結束：{formatTime(occupancy.ended_at)}</p>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => onSelect(occupancy)}
-                >
-                  {occupancy.ended_at
-                    ? "查看結束結果"
-                    : "檢查此入住的結束影響"}
-                </button>
-              </article>
+              <OccupancyCard
+                key={occupancy.id}
+                occupancy={occupancy}
+                onSelect={onSelect}
+              />
             ))}
 
             <Pagination
@@ -161,6 +149,35 @@ function OccupancyChoices({
         )}
       </Query>
     </section>
+  );
+}
+
+// 一筆入住紀錄：顯示起訖時間，並提供「檢查影響」或「查看結果」按鈕。
+function OccupancyCard({
+  occupancy,
+  onSelect,
+}: {
+  occupancy: Occupancy;
+  onSelect: (occupancy: Occupancy) => void;
+}) {
+  return (
+    <article className="panel">
+      <h3>
+        {occupancy.ended_at ? "歷史入住" : "目前入住"}
+        ・#{occupancy.id}
+      </h3>
+      <p>開始：{formatTime(occupancy.started_at)}</p>
+      <p>結束：{formatTime(occupancy.ended_at)}</p>
+      <button
+        type="button"
+        className="button"
+        onClick={() => onSelect(occupancy)}
+      >
+        {occupancy.ended_at
+          ? "查看結束結果"
+          : "檢查此入住的結束影響"}
+      </button>
+    </article>
   );
 }
 
@@ -213,52 +230,72 @@ function EndReview({
             preview={(data) => <EndImpactPreview data={data} />}
           >
             {(data, refreshControl) => (
-              <section className="end-occupancy-summary">
-                <div className="revoke-summary-heading">
-                  <div>
-                    <div className="actions">
-                      <h3>{data.unit.label}</h3>
-                      <Badge tone={data.occupancy.ended_at ? "gray" : "green"}>
-                        {data.occupancy.ended_at ? "已結束" : "目前入住"}
-                      </Badge>
-                    </div>
-                    <p className="muted">
-                      入住編號 #{data.occupancy.id}・開始於 {formatTime(data.occupancy.started_at)}
-                    </p>
-                    {data.occupancy.ended_at && (
-                      <p className="muted">結束時間：{formatTime(data.occupancy.ended_at)}</p>
-                    )}
-                  </div>
-                  {refreshControl}
-                </div>
-
-                {data.occupancy.ended_at ? (
-                  <>
-                    <p className="notice">
-                      此入住已結束，不需再次送出。
-                      歷史成員與包裹仍保留在原入住。
-                    </p>
-                    <p>
-                      舊包裹只能繼續處理異常或退回，
-                      不會轉給新入住，也不能恢復領取。
-                    </p>
-                    <div className="actions">
-                      <Link href={`/units/${data.unit.id}/occupancies`}>
-                        前往建立或查看新入住
-                      </Link>
-                      <Link href="/invitations">
-                        新入住建立後產生新邀請碼
-                      </Link>
-                      <Link href="/exceptions">處理舊入住異常包裹</Link>
-                    </div>
-                  </>
-                ) : null}
-              </section>
+              <EndSummary data={data} refreshControl={refreshControl} />
             )}
           </ReviewedOperation>
         )}
       </Query>
     </Modal>
+  );
+}
+
+// 對話框上方的入住摘要；已結束的入住會多顯示後續處理連結。
+function EndSummary({
+  data,
+  refreshControl,
+}: {
+  data: MoveOutImpact;
+  refreshControl: ReactNode;
+}) {
+  const ended = Boolean(data.occupancy.ended_at);
+
+  return (
+    <section className="end-occupancy-summary">
+      <div className="revoke-summary-heading">
+        <div>
+          <div className="actions">
+            <h3>{data.unit.label}</h3>
+            <Badge tone={ended ? "gray" : "green"}>
+              {ended ? "已結束" : "目前入住"}
+            </Badge>
+          </div>
+          <p className="muted">
+            入住編號 #{data.occupancy.id}・開始於 {formatTime(data.occupancy.started_at)}
+          </p>
+          {ended && (
+            <p className="muted">結束時間：{formatTime(data.occupancy.ended_at)}</p>
+          )}
+        </div>
+        {refreshControl}
+      </div>
+
+      {ended && <EndedNextSteps unitId={data.unit.id} />}
+    </section>
+  );
+}
+
+// 入住已結束後的說明與下一步連結。
+function EndedNextSteps({ unitId }: { unitId: number }) {
+  return (
+    <>
+      <p className="notice">
+        此入住已結束，不需再次送出。
+        歷史成員與包裹仍保留在原入住。
+      </p>
+      <p>
+        舊包裹只能繼續處理異常或退回，
+        不會轉給新入住，也不能恢復領取。
+      </p>
+      <div className="actions">
+        <Link href={`/units/${unitId}/occupancies`}>
+          前往建立或查看新入住
+        </Link>
+        <Link href="/invitations">
+          新入住建立後產生新邀請碼
+        </Link>
+        <Link href="/exceptions">處理舊入住異常包裹</Link>
+      </div>
+    </>
   );
 }
 
