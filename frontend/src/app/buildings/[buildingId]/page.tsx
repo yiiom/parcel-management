@@ -284,41 +284,72 @@ function BuildingDetail({ buildingId }: { buildingId: string }) {
         </form>
       )}
       {building && systemAdmin && building.can_delete && showDelete && (
-        <Modal title="確認刪除大樓" onClose={closeDelete}>
-          <div className="form-stack">
-            <div>
-              <p><strong>{building.name}</strong></p>
-              <p className="muted">{building.address}</p>
-            </div>
-            <p>刪除後無法復原。</p>
-            <label className={`checkbox-label ${styles.deleteConfirmation}`}>
-              <input
-                type="checkbox"
-                checked={confirmDelete}
-                disabled={saving || deleting}
-                onChange={(event) => setConfirmDelete(event.target.checked)}
-              />
-              <span>我確認要永久刪除「{building.name}」</span>
-            </label>
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="button" disabled={deleting} onClick={closeDelete}>
-                取消
-              </button>
-              <button
-                type="button"
-                className={`button ${styles.deleteButton}`}
-                onClick={handleDelete}
-                disabled={!confirmDelete || saving || deleting}
-              >
-                {deleting ? "刪除中…" : "確認刪除"}
-              </button>
-            </div>
-          </div>
-        </Modal>
+        <DeleteBuildingModal
+          building={building}
+          confirmed={confirmDelete}
+          saving={saving}
+          deleting={deleting}
+          onConfirmChange={setConfirmDelete}
+          onDelete={handleDelete}
+          onClose={closeDelete}
+        />
       )}
-      {building && account.user.role === "system_admin" && building.can_delete === false && (
+      {building && systemAdmin && building.can_delete === false && (
         <p className="mt-6 text-gray-600">此大樓目前無法刪除；有管理員分配、戶別或業務紀錄時不提供刪除功能。</p>
       )}
     </main>
+  );
+}
+
+// 刪除大樓前的確認視窗：必須勾選確認才能按「確認刪除」。
+function DeleteBuildingModal({
+  building,
+  confirmed,
+  saving,
+  deleting,
+  onConfirmChange,
+  onDelete,
+  onClose,
+}: {
+  building: Building;
+  confirmed: boolean;
+  saving: boolean;
+  deleting: boolean;
+  onConfirmChange: (checked: boolean) => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Modal title="確認刪除大樓" onClose={onClose}>
+      <div className="form-stack">
+        <div>
+          <p><strong>{building.name}</strong></p>
+          <p className="muted">{building.address}</p>
+        </div>
+        <p>刪除後無法復原。</p>
+        <label className={`checkbox-label ${styles.deleteConfirmation}`}>
+          <input
+            type="checkbox"
+            checked={confirmed}
+            disabled={saving || deleting}
+            onChange={(event) => onConfirmChange(event.target.checked)}
+          />
+          <span>我確認要永久刪除「{building.name}」</span>
+        </label>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="button" disabled={deleting} onClick={onClose}>
+            取消
+          </button>
+          <button
+            type="button"
+            className={`button ${styles.deleteButton}`}
+            onClick={onDelete}
+            disabled={!confirmed || saving || deleting}
+          >
+            {deleting ? "刪除中…" : "確認刪除"}
+          </button>
+        </div>
+      </div>
+    </Modal>
   );
 }

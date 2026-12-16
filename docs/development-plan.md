@@ -228,6 +228,7 @@
 - 步驟 4C 搬離頁（拆小元件，不改流程與畫面）：`move-outs/end.tsx` 拆出 `OccupancyCard`、`EndSummary`、`EndedNextSteps`（375→412 行）；`revoke.tsx` 拆出 `RevokeImpactPreview`、`RevokeSummary`（145→162 行）；`household.tsx` 拆出 `MemberPanel`、`NoMembership`（142→162 行）。行數增加是因小元件需寫參數說明，主函式變短。`review.tsx`（核對、鎖定、結果不確定的防重複送出機制）完全未改。`eslint`、`tsc --noEmit`、`npm run build` 通過（build 偶發 Next.js 安全公告檢查訊息，重跑即過）。**使用者瀏覽器確認尚待完成**（管理員結束整戶入住、取消成員資格；住戶查看戶別與申請退出）。
 - 步驟 4D 邀請碼與住戶名單（拆小元件，不改流程與畫面）：`invitations/manager.tsx` 拆出 `OccupancyHeader`、`InviteCard`、`ActionModal`、`CreatedModal`（323→418 行）；`members.tsx` 拆出 `MemberFilters`、`MemberTable`（219→268 行）。行數增加是因小元件需寫參數說明，主函式變短。送出鎖定（locked）、失敗不自動重送、明碼只顯示一次等邏輯原封不動；`selectors.tsx`、`shared.tsx` 未改。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（產生／停用邀請碼、明碼視窗與複製、住戶名單篩選與搬離處理）。
 - 步驟 5A 大樓管理員頁（拆小元件，不改流程與畫面）：`app/building-admins/page.tsx` 拆出 `TextField`、`BuildingOptions`、`AssignmentModal`、`AdminTable`、`PageNav`，並把四處重複的「登入失效清除名單與密碼並跳登入頁」合成 `goToLogin()`（739→825 行，因小元件需寫參數說明；主函式畫面部分由約 310 行縮到約 170 行）。載入、分配、取消分配、建立管理員的狀態與送出邏輯、失敗不自動重送等原封不動。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（系統管理員：建立管理員、分配大樓、取消分配、換頁）。
+- 步驟 5B 戶別頁與大樓資料頁（拆小元件，不改流程與畫面）：`buildings/[buildingId]/units/page.tsx` 拆出 `UnitTable`，並把「新增戶別」與「修改戶別」兩個幾乎相同的對話框合成共用的 `UnitFormModal`（393→459 行，因小元件需寫參數說明）；`buildings/[buildingId]/page.tsx` 拆出 `DeleteBuildingModal`（324→355 行）。載入、驗證、送出、403/404 處理與刪除鎖定等邏輯原封不動。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（戶別列表、新增、修改、換頁；大樓資料修改與刪除）。
 
 ### 2026-10-15 D-26 DB／後端交付
 
