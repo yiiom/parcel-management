@@ -127,6 +127,14 @@ export default function BuildingAdminsPage() {
     };
   }, [page, router]); // 頁碼改變時，重新讀取管理員列表與大樓選單
 
+  // 登入失效時：清掉名單與密碼，交給登入頁重新驗證
+  function goToLogin() {
+    setResult(null);
+    setPassword("");
+    setConfirmPassword("");
+    router.replace("/login");
+  }
+
   function changePage(nextPage: number) {
     // 載入中、建立中或沒有列表資料時，不接受切頁
     if (loading || busy || !result) return;
@@ -165,10 +173,7 @@ export default function BuildingAdminsPage() {
       const assigned = await assignExistingBuildingAdmin(selectedId, admin.user_id);
       if (assigned === null) {
         // 登入失效時清除列表與密碼，再返回登入頁
-        setResult(null);
-        setPassword("");
-        setConfirmPassword("");
-        router.replace("/login");
+        goToLogin();
         return;
       }
       // 後端確認成功後，才更新該管理員的負責大樓
@@ -191,10 +196,7 @@ export default function BuildingAdminsPage() {
       try {
         const latest = await getBuildingAdmins(page);
         if (latest === null) {
-          setResult(null);
-          setPassword("");
-          setConfirmPassword("");
-          router.replace("/login");
+          goToLogin();
           return;
         }
         setResult(latest); // 以後端最新資料更新目前頁
@@ -237,10 +239,7 @@ export default function BuildingAdminsPage() {
       );
       if (cancelled === null) {
         // 登入失效：清除名單及密碼，交由登入頁重新驗證
-        setResult(null);
-        setPassword("");
-        setConfirmPassword("");
-        router.replace("/login");
+        goToLogin();
         return;
       }
 
@@ -266,10 +265,7 @@ export default function BuildingAdminsPage() {
       try {
         const latest = await getBuildingAdmins(page);
         if (latest === null) {
-          setResult(null);
-          setPassword("");
-          setConfirmPassword("");
-          router.replace("/login");
+          goToLogin();
           return;
         }
         setResult(latest);
@@ -476,264 +472,354 @@ export default function BuildingAdminsPage() {
         </p>
       )}
 
-      {/* 資料載入完成、管理員列表查詢成功且有可選大樓，才顯示表單 */}
       {creating && (
         <Modal title="建立大樓管理員" onClose={closeCreate}>
           <form onSubmit={handleSubmit} noValidate className="form-stack">
             {error && <p className="notice notice-error" role="alert">{error}</p>}
 
-          {/* 送出期間停用整組欄位與按鈕，避免重複操作 */}
-          <fieldset disabled={busy} className="form-grid">
-            <div className="col-span-full">
-              <label htmlFor="admin-building" className="block">
-                分配大樓（必選）
-              </label>
-              <select
-                id="admin-building"
-                name="building_id"
-                required
-                value={buildingId}
-                onChange={(event) => setBuildingId(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
-              >
-                <option value="">請選擇大樓</option>
+            {/* 送出期間停用整組欄位與按鈕，避免重複操作 */}
+            <fieldset disabled={busy} className="form-grid">
+              <div className="col-span-full">
+                <label htmlFor="admin-building" className="block">
+                  分配大樓（必選）
+                </label>
+                <select
+                  id="admin-building"
+                  name="building_id"
+                  required
+                  value={buildingId}
+                  onChange={(event) => setBuildingId(event.target.value)}
+                  className="mt-2 w-full rounded border p-3"
+                >
+                  <option value="">請選擇大樓</option>
+                  <BuildingOptions buildings={buildings} />
+                </select>
+              </div>
 
-                {/* 顯示名稱與地址供辨識，實際選取值使用大樓 ID */}
-                {buildings.map((building) => (
-                  <option key={building.id} value={building.id}>
-                    {building.name}｜{building.address}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label htmlFor="admin-name" className="block">
-                姓名（必填，1～100 個字元）
-              </label>
-              <input
+              <TextField
                 id="admin-name"
                 name="name"
-                type="text"
-                required
+                label="姓名（必填，1～100 個字元）"
                 value={name}
-                onChange={(event) => setName(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
+                onChange={setName}
               />
-            </div>
-
-            <div>
-              <label htmlFor="admin-phone" className="block">
-                聯絡電話（必填，8～20 個字元）
-              </label>
-              <input
+              <TextField
                 id="admin-phone"
                 name="phone"
                 type="tel"
-                required
+                label="聯絡電話（必填，8～20 個字元）"
                 value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
+                onChange={setPhone}
               />
-            </div>
-
-            <div className="col-span-full">
-              <label htmlFor="admin-email" className="block">
-                Email（必填，使用尚未註冊的地址）
-              </label>
-              <input
+              <TextField
                 id="admin-email"
                 name="email"
                 type="email"
-                required
+                label="Email（必填，使用尚未註冊的地址）"
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
+                onChange={setEmail}
+                wide
               />
-            </div>
-
-            <div>
-              <label htmlFor="admin-password" className="block">
-                密碼（必填，8～128 個字元）
-              </label>
-
               {/* password 隱藏輸入文字；new-password 提示瀏覽器這是新帳號密碼 */}
-              <input
+              <TextField
                 id="admin-password"
                 name="password"
                 type="password"
-                autoComplete="new-password"
-                required
+                label="密碼（必填，8～128 個字元）"
                 value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
+                onChange={setPassword}
+                autoComplete="new-password"
               />
-            </div>
-
-            <div>
-              <label htmlFor="admin-confirm-password" className="block">
-                確認密碼（再次輸入相同密碼）
-              </label>
-
-              {/* 此欄位只供 handleSubmit 比對，不會傳給 API */}
-              <input
+              {/* 確認密碼只供 handleSubmit 比對，不會傳給 API */}
+              <TextField
                 id="admin-confirm-password"
                 name="confirm_password"
                 type="password"
-                autoComplete="new-password"
-                required
+                label="確認密碼（再次輸入相同密碼）"
                 value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-                className="mt-2 w-full rounded border p-3"
+                onChange={setConfirmPassword}
+                autoComplete="new-password"
               />
-            </div>
 
-            {/* 送出表單會執行剛才加入的 handleSubmit */}
-            <div className="col-span-full flex flex-wrap justify-end gap-2">
-              <button type="button" className="button" onClick={closeCreate}>取消</button>
-              <button type="submit" className="button button-primary">
-                {saving ? "建立中…" : "建立管理員"}
-              </button>
-            </div>
-          </fieldset>
+              <div className="col-span-full flex flex-wrap justify-end gap-2">
+                <button type="button" className="button" onClick={closeCreate}>取消</button>
+                <button type="submit" className="button button-primary">
+                  {saving ? "建立中…" : "建立管理員"}
+                </button>
+              </div>
+            </fieldset>
           </form>
         </Modal>
       )}
 
       {assignmentAdmin && (
-        <Modal
-          title={assignmentAdmin.building_id === null ? "分配大樓" : "調整分配"}
+        <AssignmentModal
+          admin={assignmentAdmin}
+          buildings={buildings}
+          selection={assignmentSelections[assignmentAdmin.user_id] ?? ""}
+          busy={busy}
+          error={error}
+          onSelect={(value) =>
+            setAssignmentSelections((current) => ({
+              ...current,
+              [assignmentAdmin.user_id]: value,
+            }))
+          }
+          onAssign={() => handleAssign(assignmentAdmin)}
+          onUnassign={() => handleUnassign(assignmentAdmin)}
           onClose={closeAssignment}
-        >
-          <div className="form-stack">
-            {error && <p className="notice notice-error" role="alert">{error}</p>}
-            {assignmentAdmin.building_id === null ? (
-              <label>
-                分配大樓給「{assignmentAdmin.name}」
-                <select
-                  value={assignmentSelections[assignmentAdmin.user_id] ?? ""}
-                  onChange={(event) => {
-                    const value = event.target.value;
-                    setAssignmentSelections((current) => ({ ...current, [assignmentAdmin.user_id]: value }));
-                  }}
-                  disabled={busy}
-                >
-                  <option value="">請選擇大樓</option>
-                  {buildings.map((building) => (
-                    <option key={building.id} value={building.id}>
-                      {building.name}｜{building.address}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <div className="space-y-2">
-                <p>確定取消「{assignmentAdmin.name}」對「{assignmentAdmin.building_name ?? "此大樓"}」的管理分配嗎？</p>
-                <p className="muted">取消後會立即失去該大樓的管理權，帳號與歷史紀錄仍會保留。</p>
-              </div>
-            )}
-            <div className="flex flex-wrap justify-end gap-2">
-              <button type="button" className="button" onClick={closeAssignment} disabled={busy}>
-                取消
-              </button>
-              {assignmentAdmin.building_id === null ? (
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={busy || !assignmentSelections[assignmentAdmin.user_id]}
-                  onClick={() => handleAssign(assignmentAdmin)}
-                >
-                  {busy ? "分配中…" : "分配大樓"}
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="button button-danger"
-                  disabled={busy}
-                  onClick={() => handleUnassign(assignmentAdmin)}
-                >
-                  {busy ? "取消中…" : "確認取消分配"}
-                </button>
-              )}
-            </div>
-          </div>
-        </Modal>
+        />
       )}
 
-      {/* 成功取得資料後，才顯示總數與列表 */}
+      {/* 成功取得資料後，才顯示列表與分頁 */}
       {result && (
         <div>
-
-          {/* 這一頁沒有資料時顯示空資料提示，否則顯示名單 */}
           {result.items.length === 0 ? (
             <p className="mt-4">目前尚無大樓管理員。</p>
           ) : (
-            <div className="manager-table-scroll">
-              <table className="manager-parcel-table admins-table">
-                <caption className="sr-only">大樓管理員列表</caption>
-                <thead>
-                  <tr>
-                    <th scope="col">姓名</th>
-                    <th scope="col">分配大樓</th>
-                    <th scope="col">操作</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {result.items.map((admin) => (
-                    <tr key={admin.user_id}>
-                      <td>{admin.name}</td>
-                      <td>
-                        {admin.building_id === null ? (
-                          <span className="muted">尚未分配</span>
-                        ) : (
-                          <Link href={`/buildings/${admin.building_id}`} className="underline">
-                            {admin.building_name}
-                          </Link>
-                        )}
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="button whitespace-nowrap"
-                          disabled={loading || busy || (admin.building_id === null && buildings.length === 0)}
-                          onClick={() => {
-                            setError("");
-                            setSuccess("");
-                            setAssignmentAdminId(admin.user_id);
-                          }}
-                        >
-                          {admin.building_id === null ? "分配大樓" : "調整分配"}
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <AdminTable
+              admins={result.items}
+              disabled={loading || busy}
+              noBuildings={buildings.length === 0}
+              onOpen={(admin) => {
+                setError("");
+                setSuccess("");
+                setAssignmentAdminId(admin.user_id);
+              }}
+            />
           )}
-          {/* 分頁按鈕不送出建立表單；載入期間舊名單與分頁列暫時隱藏 */}
-          <nav aria-label="管理員列表分頁" className="mt-6 flex flex-wrap items-center gap-4">
-            <button
-              type="button"
-              onClick={() => changePage(page - 1)}
-              disabled={loading || busy || page <= 1}
-              className="rounded border px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              上一頁
-            </button>
-            {/* 頁碼使用後端回傳值，對應目前顯示的名單 */}
-            <p>第 {result.page} 頁／共 {totalPages} 頁</p>
-            <button
-              type="button"
-              onClick={() => changePage(page + 1)}
-              disabled={loading || busy || page >= totalPages}
-              className="rounded border px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              下一頁
-            </button>
-          </nav>
+
+          {/* 載入期間舊名單與分頁列暫時隱藏 */}
+          <PageNav
+            page={page}
+            shownPage={result.page}
+            totalPages={totalPages}
+            disabled={loading || busy}
+            onChange={changePage}
+          />
         </div>
       )}
     </main>
+  );
+}
+
+// 表單中的一個文字欄位：標籤加輸入框。wide 代表佔滿整列。
+function TextField({
+  id,
+  name,
+  label,
+  value,
+  onChange,
+  type = "text",
+  autoComplete,
+  wide = false,
+}: {
+  id: string;
+  name: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  type?: string;
+  autoComplete?: string;
+  wide?: boolean;
+}) {
+  return (
+    <div className={wide ? "col-span-full" : undefined}>
+      <label htmlFor={id} className="block">
+        {label}
+      </label>
+      <input
+        id={id}
+        name={name}
+        type={type}
+        autoComplete={autoComplete}
+        required
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="mt-2 w-full rounded border p-3"
+      />
+    </div>
+  );
+}
+
+// 大樓下拉選項：顯示名稱與地址供辨識，實際選取值使用大樓 ID。
+function BuildingOptions({ buildings }: { buildings: Building[] }) {
+  return (
+    <>
+      {buildings.map((building) => (
+        <option key={building.id} value={building.id}>
+          {building.name}｜{building.address}
+        </option>
+      ))}
+    </>
+  );
+}
+
+// 「分配大樓」或「取消分配」的對話框。
+function AssignmentModal({
+  admin,
+  buildings,
+  selection,
+  busy,
+  error,
+  onSelect,
+  onAssign,
+  onUnassign,
+  onClose,
+}: {
+  admin: AdminDirectoryEntry;
+  buildings: Building[];
+  selection: string;
+  busy: boolean;
+  error: string;
+  onSelect: (value: string) => void;
+  onAssign: () => void;
+  onUnassign: () => void;
+  onClose: () => void;
+}) {
+  const unassigned = admin.building_id === null;
+
+  return (
+    <Modal title={unassigned ? "分配大樓" : "調整分配"} onClose={onClose}>
+      <div className="form-stack">
+        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        {unassigned ? (
+          <label>
+            分配大樓給「{admin.name}」
+            <select
+              value={selection}
+              onChange={(event) => onSelect(event.target.value)}
+              disabled={busy}
+            >
+              <option value="">請選擇大樓</option>
+              <BuildingOptions buildings={buildings} />
+            </select>
+          </label>
+        ) : (
+          <div className="space-y-2">
+            <p>確定取消「{admin.name}」對「{admin.building_name ?? "此大樓"}」的管理分配嗎？</p>
+            <p className="muted">取消後會立即失去該大樓的管理權，帳號與歷史紀錄仍會保留。</p>
+          </div>
+        )}
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" className="button" onClick={onClose} disabled={busy}>
+            取消
+          </button>
+          {unassigned ? (
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={busy || !selection}
+              onClick={onAssign}
+            >
+              {busy ? "分配中…" : "分配大樓"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button-danger"
+              disabled={busy}
+              onClick={onUnassign}
+            >
+              {busy ? "取消中…" : "確認取消分配"}
+            </button>
+          )}
+        </div>
+      </div>
+    </Modal>
+  );
+}
+
+// 管理員名單表格；按鈕開啟分配或取消分配對話框。
+function AdminTable({
+  admins,
+  disabled,
+  noBuildings,
+  onOpen,
+}: {
+  admins: AdminDirectoryEntry[];
+  disabled: boolean;
+  noBuildings: boolean;
+  onOpen: (admin: AdminDirectoryEntry) => void;
+}) {
+  return (
+    <div className="manager-table-scroll">
+      <table className="manager-parcel-table admins-table">
+        <caption className="sr-only">大樓管理員列表</caption>
+        <thead>
+          <tr>
+            <th scope="col">姓名</th>
+            <th scope="col">分配大樓</th>
+            <th scope="col">操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          {admins.map((admin) => (
+            <tr key={admin.user_id}>
+              <td>{admin.name}</td>
+              <td>
+                {admin.building_id === null ? (
+                  <span className="muted">尚未分配</span>
+                ) : (
+                  <Link href={`/buildings/${admin.building_id}`} className="underline">
+                    {admin.building_name}
+                  </Link>
+                )}
+              </td>
+              <td>
+                <button
+                  type="button"
+                  className="button whitespace-nowrap"
+                  disabled={disabled || (admin.building_id === null && noBuildings)}
+                  onClick={() => onOpen(admin)}
+                >
+                  {admin.building_id === null ? "分配大樓" : "調整分配"}
+                </button>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+// 上一頁／下一頁。頁碼顯示使用後端回傳值，對應目前顯示的名單。
+function PageNav({
+  page,
+  shownPage,
+  totalPages,
+  disabled,
+  onChange,
+}: {
+  page: number;
+  shownPage: number;
+  totalPages: number;
+  disabled: boolean;
+  onChange: (nextPage: number) => void;
+}) {
+  const buttonClass =
+    "rounded border px-4 py-2 disabled:cursor-not-allowed disabled:opacity-50";
+
+  return (
+    <nav aria-label="管理員列表分頁" className="mt-6 flex flex-wrap items-center gap-4">
+      <button
+        type="button"
+        onClick={() => onChange(page - 1)}
+        disabled={disabled || page <= 1}
+        className={buttonClass}
+      >
+        上一頁
+      </button>
+      <p>第 {shownPage} 頁／共 {totalPages} 頁</p>
+      <button
+        type="button"
+        onClick={() => onChange(page + 1)}
+        disabled={disabled || page >= totalPages}
+        className={buttonClass}
+      >
+        下一頁
+      </button>
+    </nav>
   );
 }
