@@ -284,48 +284,7 @@ function UnitList({ buildingId }: { buildingId: string }) {
           {result.items.length === 0 ? (
             <PageState kind="empty" title="目前沒有戶別資料" />
           ) : (
-            <table className="member-table unit-table" role="table" aria-label="戶別列表">
-              <thead role="rowgroup">
-                <tr role="row">
-                  <th scope="col" role="columnheader">戶號</th>
-                  <th scope="col" role="columnheader">樓層</th>
-                  <th scope="col" role="columnheader">操作</th>
-                </tr>
-              </thead>
-              <tbody role="rowgroup">
-                {result.items.map((unit) => (
-                  <tr key={unit.id} role="row">
-                    <th scope="row" role="rowheader">
-                      <span className="member-field-label" aria-hidden="true">戶號：</span>
-                      {unit.unit_number}
-                    </th>
-                    <td role="cell">
-                      <span className="member-field-label" aria-hidden="true">樓層：</span>
-                      {unit.floor}
-                    </td>
-                    <td role="cell">
-                      <div className="actions unit-row-actions">
-                        <Link
-                          href={`/units/${unit.id}/occupancies`}
-                          aria-label={`查看戶別 ${unit.unit_number} 的入住紀錄`}
-                          className="button"
-                        >
-                          查看入住紀錄
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => startEdit(unit)}
-                          aria-label={`修改戶別 ${unit.unit_number}`}
-                          className="button"
-                        >
-                          修改
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <UnitTable units={result.items} onEdit={startEdit} />
           )}
 
           {totalPages > 1 && (
@@ -335,35 +294,142 @@ function UnitList({ buildingId }: { buildingId: string }) {
       )}
 
       {creating && (
-        <Modal title="新增戶別" onClose={closeCreate}>
-          <form onSubmit={handleCreate} noValidate className="form-stack unit-editor">
-            {formError && <p className="error-text" role="alert">{formError}</p>}
-            <fieldset disabled={saving} className="form-stack">
-              <UnitFields floor={floor} unitNumber={unitNumber} onFloorChange={setFloor} onNumberChange={setUnitNumber} />
-              <div className="actions unit-editor-actions">
-                <button type="button" className="button" onClick={closeCreate}>取消</button>
-                <button type="submit" className="button button-primary">{saving ? "新增中…" : "新增戶別"}</button>
-              </div>
-            </fieldset>
-          </form>
-        </Modal>
+        <UnitFormModal
+          title="新增戶別"
+          error={formError}
+          saving={saving}
+          floor={floor}
+          unitNumber={unitNumber}
+          onFloorChange={setFloor}
+          onNumberChange={setUnitNumber}
+          onSubmit={handleCreate}
+          onCancel={closeCreate}
+          cancelLabel="取消"
+          submitLabel="新增戶別"
+          savingLabel="新增中…"
+        />
       )}
 
       {editingUnit && (
-        <Modal title={`修改戶別：${editingUnit.unit_number}`} onClose={cancelEdit}>
-          <form onSubmit={handleUpdate} noValidate className="form-stack unit-editor">
-            {editError && <p className="error-text" role="alert">{editError}</p>}
-            <fieldset disabled={saving} className="form-stack">
-              <UnitFields floor={editFloor} unitNumber={editUnitNumber} onFloorChange={setEditFloor} onNumberChange={setEditUnitNumber} />
-              <div className="actions unit-editor-actions">
-                <button type="button" className="button" onClick={cancelEdit}>取消修改</button>
-                <button type="submit" className="button button-primary">{saving ? "儲存中…" : "儲存修改"}</button>
-              </div>
-            </fieldset>
-          </form>
-        </Modal>
+        <UnitFormModal
+          title={`修改戶別：${editingUnit.unit_number}`}
+          error={editError}
+          saving={saving}
+          floor={editFloor}
+          unitNumber={editUnitNumber}
+          onFloorChange={setEditFloor}
+          onNumberChange={setEditUnitNumber}
+          onSubmit={handleUpdate}
+          onCancel={cancelEdit}
+          cancelLabel="取消修改"
+          submitLabel="儲存修改"
+          savingLabel="儲存中…"
+        />
       )}
     </main>
+  );
+}
+
+// 戶別列表表格；每列有「查看入住紀錄」與「修改」。
+function UnitTable({
+  units,
+  onEdit,
+}: {
+  units: Unit[];
+  onEdit: (unit: Unit) => void;
+}) {
+  return (
+    <table className="member-table unit-table" role="table" aria-label="戶別列表">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">戶號</th>
+          <th scope="col" role="columnheader">樓層</th>
+          <th scope="col" role="columnheader">操作</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {units.map((unit) => (
+          <tr key={unit.id} role="row">
+            <th scope="row" role="rowheader">
+              <span className="member-field-label" aria-hidden="true">戶號：</span>
+              {unit.unit_number}
+            </th>
+            <td role="cell">
+              <span className="member-field-label" aria-hidden="true">樓層：</span>
+              {unit.floor}
+            </td>
+            <td role="cell">
+              <div className="actions unit-row-actions">
+                <Link
+                  href={`/units/${unit.id}/occupancies`}
+                  aria-label={`查看戶別 ${unit.unit_number} 的入住紀錄`}
+                  className="button"
+                >
+                  查看入住紀錄
+                </Link>
+                <button
+                  type="button"
+                  onClick={() => onEdit(unit)}
+                  aria-label={`修改戶別 ${unit.unit_number}`}
+                  className="button"
+                >
+                  修改
+                </button>
+              </div>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// 「新增戶別」與「修改戶別」共用的對話框；差別只在標題與按鈕文字。
+function UnitFormModal({
+  title,
+  error,
+  saving,
+  floor,
+  unitNumber,
+  onFloorChange,
+  onNumberChange,
+  onSubmit,
+  onCancel,
+  cancelLabel,
+  submitLabel,
+  savingLabel,
+}: {
+  title: string;
+  error: string;
+  saving: boolean;
+  floor: string;
+  unitNumber: string;
+  onFloorChange: (value: string) => void;
+  onNumberChange: (value: string) => void;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  onCancel: () => void;
+  cancelLabel: string;
+  submitLabel: string;
+  savingLabel: string;
+}) {
+  return (
+    <Modal title={title} onClose={onCancel}>
+      <form onSubmit={onSubmit} noValidate className="form-stack unit-editor">
+        {error && <p className="error-text" role="alert">{error}</p>}
+        <fieldset disabled={saving} className="form-stack">
+          <UnitFields
+            floor={floor}
+            unitNumber={unitNumber}
+            onFloorChange={onFloorChange}
+            onNumberChange={onNumberChange}
+          />
+          <div className="actions unit-editor-actions">
+            <button type="button" className="button" onClick={onCancel}>{cancelLabel}</button>
+            <button type="submit" className="button button-primary">{saving ? savingLabel : submitLabel}</button>
+          </div>
+        </fieldset>
+      </form>
+    </Modal>
   );
 }
 
