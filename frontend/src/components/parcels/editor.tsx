@@ -15,7 +15,6 @@ import {
   updateParcel,
   type Parcel,
   type ParcelInput,
-  type ParcelUpdate,
 } from "@/api/parcels";
 import { Modal } from "@/components/ui/common";
 import { Query, RequestError } from "@/components/invitations/shared";
@@ -24,14 +23,7 @@ import ParcelOccupancyPicker, {
   type ParcelTarget,
 } from "./occupancy-picker";
 import { ParcelSummary } from "./view";
-
-type Draft = {
-  recipient_name: string;
-  courier: string;
-  tracking_number: string;
-  storage_location: string;
-  note: string;
-};
+import { buildInput, changedFields, type Draft } from "./editor-helpers";
 
 export default function ParcelEditor({
   buildingId,
@@ -71,6 +63,69 @@ export default function ParcelEditor({
         )}
       </Query>
     </Modal>
+  );
+}
+
+// 前一次寫入結果不確定時的提醒：要求先人工核對，避免重複登記
+function UncertainNotice({ reviewed, onReviewed, onClose }: {
+  reviewed: boolean;
+  onReviewed: (value: boolean) => void;
+  onClose: () => void;
+}) {
+  return (
+    <section className="notice notice-warning form-stack">
+      <p>
+        目前無法確認前次寫入結果。請先返回列表核對，
+        避免因回應遺失而重複登記。
+      </p>
+
+      <label className="checkbox-label">
+        <input type="checkbox" checked={reviewed} onChange={(event) => onReviewed(event.target.checked)} />
+        我已另外查詢並核對結果，仍需要再次送出
+      </label>
+
+      <button type="button" className="button" onClick={onClose}>
+        關閉表單並查詢列表
+      </button>
+    </section>
+  );
+}
+
+// 發現相同物流公司與單號時的警告：核對既有紀錄後才能確認新增
+function DuplicateWarning({ records, checked, onChecked, disabled, busy, onConfirm, onBack }: {
+  records: Parcel[];
+  checked: boolean;
+  onChecked: (value: boolean) => void;
+  disabled: boolean;
+  busy: boolean;
+  onConfirm: () => void;
+  onBack: () => void;
+}) {
+  return (
+    <section className="form-stack">
+      <h3>已有相同物流公司與單號</h3>
+      <p>請核對以下既有紀錄，確認仍需新增後再繼續。</p>
+
+      {records.map((parcel) => (
+        <article key={parcel.id} className="panel">
+          <ParcelSummary parcel={parcel} />
+        </article>
+      ))}
+
+      <label className="checkbox-label">
+        <input type="checkbox" checked={checked} onChange={(event) => onChecked(event.target.checked)} />
+        我已核對既有紀錄，確認仍要新增這件包裹
+      </label>
+
+      <div className="actions">
+        <button type="button" className="button button-primary" disabled={disabled} onClick={onConfirm}>
+          {busy ? "登記中…" : "確認仍要新增"}
+        </button>
+        <button type="button" className="button" onClick={onBack}>
+          返回修改
+        </button>
+      </div>
+    </section>
   );
 }
 
@@ -123,79 +178,6 @@ function ParcelForm({
     setError(null);
   }
 
-  function makeInput(): ParcelInput {
-    if (!target) {
-      throw new ApiError(
-        422,
-        "TARGET_REQUIRED",
-        "請選擇有效入住。",
-      );
-    }
-
-    const recipient = draft.recipient_name.trim();
-
-    if (!recipient || Array.from(recipient).length > 100) {
-      throw new ApiError(
-        422,
-        "RECIPIENT_FORMAT",
-        "收件人姓名須為 1～100 個字元。",
-      );
-    }
-
-    for (const key of [
-      "courier",
-      "tracking_number",
-      "storage_location",
-    ] as const) {
-      if (Array.from(draft[key].trim()).length > 100) {
-        throw new ApiError(
-          422,
-          "TEXT_TOO_LONG",
-          "物流公司、單號及存放位置各限 100 個字元。",
-        );
-      }
-    }
-
-    const optional = (value: string) => value.trim() || null;
-
-    return {
-      occupancy_id: target.occupancy.id,
-      recipient_name: recipient,
-      courier: optional(draft.courier),
-      tracking_number: optional(draft.tracking_number),
-      storage_location: optional(draft.storage_location),
-      // 備註保留使用者輸入的空白與換行；清空時傳 null。
-      note: draft.note === "" ? null : draft.note,
-    };
-  }
-
-  function changedFields(input: ParcelInput): ParcelUpdate {
-    if (!original) return input;
-
-    const changes: ParcelUpdate = {};
-
-    if (input.occupancy_id !== original.occupancy_id) {
-      changes.occupancy_id = input.occupancy_id;
-    }
-    if (input.recipient_name !== original.recipient_name) {
-      changes.recipient_name = input.recipient_name;
-    }
-
-    for (const key of [
-      "courier",
-      "tracking_number",
-      "storage_location",
-      "note",
-    ] as const) {
-      // 避免僅因 null／空字串的表示方式不同而觸發更正與取消驗證。
-      if ((input[key] ?? "") !== (original[key] ?? "")) {
-        changes[key] = input[key];
-      }
-    }
-
-    return changes;
-  }
-
   async function save(
     confirmed = false,
     confirmedInput?: ParcelInput,
@@ -208,10 +190,10 @@ function ParcelForm({
 
     try {
       // 重複確認使用收到警告時的同一份內容，不能偷偷更換欄位。
-      const input = confirmedInput ?? makeInput();
+      const input = confirmedInput ?? buildInput(draft, target);
 
       const result = original
-        ? await updateParcel(original.id, changedFields(input))
+        ? await updateParcel(original.id, changedFields(input, original))
         : await createParcel(input, confirmed);
 
       onSaved(result);
@@ -225,7 +207,7 @@ function ParcelForm({
         failure.existingParcels.length > 0
       ) {
         setWarning({
-          input: confirmedInput ?? makeInput(),
+          input: confirmedInput ?? buildInput(draft, target),
           records: failure.existingParcels,
         });
         setDuplicateChecked(false);
@@ -258,76 +240,23 @@ function ParcelForm({
       {error && <RequestError error={error} />}
 
       {uncertain && (
-        <section className="notice notice-warning form-stack">
-          <p>
-            目前無法確認前次寫入結果。請先返回列表核對，
-            避免因回應遺失而重複登記。
-          </p>
-
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={reviewed}
-              onChange={(event) => setReviewed(event.target.checked)}
-            />
-            我已另外查詢並核對結果，仍需要再次送出
-          </label>
-
-          <button type="button" className="button" onClick={onClose}>
-            關閉表單並查詢列表
-          </button>
-        </section>
+        <UncertainNotice reviewed={reviewed} onReviewed={setReviewed} onClose={onClose} />
       )}
 
       {warning ? (
-        <section className="form-stack">
-          <h3>已有相同物流公司與單號</h3>
-          <p>請核對以下既有紀錄，確認仍需新增後再繼續。</p>
-
-          {warning.records.map((parcel) => (
-            <article key={parcel.id} className="panel">
-              <ParcelSummary parcel={parcel} />
-            </article>
-          ))}
-
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={duplicateChecked}
-              onChange={(event) =>
-                setDuplicateChecked(event.target.checked)
-              }
-            />
-            我已核對既有紀錄，確認仍要新增這件包裹
-          </label>
-
-          <div className="actions">
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={
-                busy ||
-                !duplicateChecked ||
-                (uncertain && !reviewed)
-              }
-              onClick={() => void save(true, warning.input)}
-            >
-              {busy ? "登記中…" : "確認仍要新增"}
-            </button>
-
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                setWarning(null);
-                setDuplicateChecked(false);
-                setError(null);
-              }}
-            >
-              返回修改
-            </button>
-          </div>
-        </section>
+        <DuplicateWarning
+          records={warning.records}
+          checked={duplicateChecked}
+          onChecked={setDuplicateChecked}
+          disabled={busy || !duplicateChecked || (uncertain && !reviewed)}
+          busy={busy}
+          onConfirm={() => void save(true, warning.input)}
+          onBack={() => {
+            setWarning(null);
+            setDuplicateChecked(false);
+            setError(null);
+          }}
+        />
       ) : (
         <>
           {original && <section className="panel">
