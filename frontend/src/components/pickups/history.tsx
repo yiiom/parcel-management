@@ -22,6 +22,99 @@ import {
 import { Modal, PageState, Pagination } from "@/components/ui/common";
 import ReceiptFields from "./record";
 
+// 日期篩選列：起訖日期、清除、更新
+function DateFilters({ dateFrom, dateTo, error, onSubmit, onFrom, onTo, onClear, onRefresh }: {
+  dateFrom: string;
+  dateTo: string;
+  error: string;
+  onSubmit: (event: SubmitEvent<HTMLFormElement>) => void;
+  onFrom: (value: string) => void;
+  onTo: (value: string) => void;
+  onClear: () => void;
+  onRefresh: () => void;
+}) {
+  return (
+    <form onSubmit={onSubmit} className="pickup-history-filters">
+      <div className="pickup-history-dates">
+        <label>
+          起始日期
+          <input type="date" value={dateFrom} onChange={(event) => onFrom(event.target.value)} />
+        </label>
+
+        <label>
+          結束日期
+          <input type="date" value={dateTo} onChange={(event) => onTo(event.target.value)} />
+        </label>
+      </div>
+
+      <div className="pickup-history-filter-actions">
+        <button type="button" className="button" onClick={onClear}>
+          清除
+        </button>
+
+        <button
+          type="button"
+          className="button pickup-history-refresh"
+          aria-label="更新紀錄"
+          title="更新紀錄"
+          onClick={onRefresh}
+        >
+          <span aria-hidden="true">↻</span>
+        </button>
+      </div>
+      {error && (
+        <p className="error-text pickup-history-filter-error" role="alert">{error}</p>
+      )}
+    </form>
+  );
+}
+
+// 簽收紀錄表格；管理員多一欄「戶別」
+function ReceiptTable({ receipts, manager, onSelect }: { receipts: Pickup[]; manager: boolean; onSelect: (receipt: Pickup) => void }) {
+  return (
+    <table
+      className={manager ? "pickup-history-table pickup-history-table-unit" : "pickup-history-table"}
+      role="table"
+      aria-label="簽收紀錄"
+    >
+      <thead className="pickup-history-headings" role="rowgroup">
+        <tr role="row">
+          <th scope="col" role="columnheader">收件人</th>
+          {manager && <th scope="col" role="columnheader">戶別</th>}
+          <th scope="col" role="columnheader">物流／單號</th>
+          <th scope="col" role="columnheader">簽收者</th>
+          <th scope="col" role="columnheader">簽收時間</th>
+          <th scope="col" role="columnheader">操作</th>
+        </tr>
+      </thead>
+      <tbody role="rowgroup">
+        {receipts.map((receipt) => (
+          <tr key={receipt.id} className="pickup-history-record" role="row">
+            <th scope="row" role="rowheader">{receipt.recipient_name}</th>
+            {manager && (
+              <td role="cell">
+                <span className="pickup-history-field-label" aria-hidden="true">戶別：</span>
+                {receipt.unit_label}
+              </td>
+            )}
+            <td role="cell">{receipt.courier || "未填物流公司"}・{receipt.tracking_number || "未填單號"}</td>
+            <td role="cell"><span className="pickup-history-field-label" aria-hidden="true">簽收者：</span>{receipt.picked_up_by_name}</td>
+            <td role="cell">
+              <span className="pickup-history-field-label" aria-hidden="true">簽收時間：</span>
+              <time dateTime={receipt.picked_up_at}>{formatTime(receipt.picked_up_at)}</time>
+            </td>
+            <td role="cell">
+              <button type="button" className="button" onClick={() => onSelect(receipt)}>
+                查看詳情
+              </button>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
 export default function PickupHistory() {
   const { account, building } = useAccount();
   const manager = account.user.role === "building_admin";
@@ -99,65 +192,29 @@ export default function PickupHistory() {
   return (
     <main className="form-stack resident-pickup-history">
       <section className="panel form-stack">
-        <form onSubmit={search} className="pickup-history-filters">
-          <div className="pickup-history-dates">
-            <label>
-              起始日期
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setDateFrom(value);
-                  applyDates(value, dateTo);
-                }}
-              />
-            </label>
-
-            <label>
-              結束日期
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(event) => {
-                  const value = event.target.value;
-                  setDateTo(value);
-                  applyDates(dateFrom, value);
-                }}
-              />
-            </label>
-          </div>
-
-          <div className="pickup-history-filter-actions">
-            <button
-              type="button"
-              className="button"
-              onClick={() => {
-                setDateFrom("");
-                setDateTo("");
-                setUnit(null);
-                setFilters({});
-                setPage(1);
-                setFormError("");
-              }}
-            >
-              清除
-            </button>
-
-            <button
-              type="button"
-              className="button pickup-history-refresh"
-              aria-label="更新紀錄"
-              title="更新紀錄"
-              onClick={() => setRevision((value) => value + 1)}
-            >
-              <span aria-hidden="true">↻</span>
-            </button>
-          </div>
-          {formError && (
-            <p className="error-text pickup-history-filter-error" role="alert">{formError}</p>
-          )}
-        </form>
+        <DateFilters
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+          error={formError}
+          onSubmit={search}
+          onFrom={(value) => {
+            setDateFrom(value);
+            applyDates(value, dateTo);
+          }}
+          onTo={(value) => {
+            setDateTo(value);
+            applyDates(dateFrom, value);
+          }}
+          onClear={() => {
+            setDateFrom("");
+            setDateTo("");
+            setUnit(null);
+            setFilters({});
+            setPage(1);
+            setFormError("");
+          }}
+          onRefresh={() => setRevision((value) => value + 1)}
+        />
 
         {manager && building && (
           <>
@@ -205,46 +262,7 @@ export default function PickupHistory() {
             )}
 
             {result.items.length > 0 && (
-              <table
-                className={manager ? "pickup-history-table pickup-history-table-unit" : "pickup-history-table"}
-                role="table"
-                aria-label="簽收紀錄"
-              >
-                <thead className="pickup-history-headings" role="rowgroup">
-                  <tr role="row">
-                    <th scope="col" role="columnheader">收件人</th>
-                    {manager && <th scope="col" role="columnheader">戶別</th>}
-                    <th scope="col" role="columnheader">物流／單號</th>
-                    <th scope="col" role="columnheader">簽收者</th>
-                    <th scope="col" role="columnheader">簽收時間</th>
-                    <th scope="col" role="columnheader">操作</th>
-                  </tr>
-                </thead>
-                <tbody role="rowgroup">
-                  {result.items.map((receipt) => (
-                    <tr key={receipt.id} className="pickup-history-record" role="row">
-                      <th scope="row" role="rowheader">{receipt.recipient_name}</th>
-                      {manager && (
-                        <td role="cell">
-                          <span className="pickup-history-field-label" aria-hidden="true">戶別：</span>
-                          {receipt.unit_label}
-                        </td>
-                      )}
-                      <td role="cell">{receipt.courier || "未填物流公司"}・{receipt.tracking_number || "未填單號"}</td>
-                      <td role="cell"><span className="pickup-history-field-label" aria-hidden="true">簽收者：</span>{receipt.picked_up_by_name}</td>
-                      <td role="cell">
-                        <span className="pickup-history-field-label" aria-hidden="true">簽收時間：</span>
-                        <time dateTime={receipt.picked_up_at}>{formatTime(receipt.picked_up_at)}</time>
-                      </td>
-                      <td role="cell">
-                        <button type="button" className="button" onClick={() => setSelected(receipt)}>
-                          查看詳情
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+              <ReceiptTable receipts={result.items} manager={manager} onSelect={setSelected} />
             )}
 
             {page === 1 && result.total <= result.page_size ? (
