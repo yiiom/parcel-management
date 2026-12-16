@@ -61,44 +61,10 @@ export default function AccountHome({
         </div>
       </div>
 
+      {/* 走到這裡的只有「管理員但還沒分配大樓」；其他情況上面已經直接顯示工作區 */}
       <section className="hero">
-        {role === "building_admin" && (
-          building ? (
-            <>
-              <Badge>已分配大樓</Badge>
-              <h2>{building.name}</h2>
-              <p>{building.address}</p>
-            </>
-          ) : (
-            <>
-              <h2>等待大樓分配</h2>
-              <p>系統管理員完成分配後，即可管理所屬大樓。</p>
-            </>
-          )
-        )}
-
-        {role === "resident" && (
-          membership ? (
-            <>
-              <Badge tone={membership.status === "exit_requested" ? "amber" : "green"}>
-                {membership.status === "exit_requested" ? "等待退出確認" : "有效入住"}
-              </Badge>
-              <h2>{membership.building_name}</h2>
-              <p>{membership.unit_label}</p>
-              {membership.status === "exit_requested" && (
-                <p>退出申請處理期間，仍保有目前入住的使用權限。</p>
-              )}
-            </>
-          ) : (
-            <>
-              <h2>目前尚未加入戶別</h2>
-              <p>請向大樓管理員或入住代表取得邀請碼。</p>
-              <Link className="button" href="/join">
-                使用邀請碼加入
-              </Link>
-            </>
-          )
-        )}
+        <h2>等待大樓分配</h2>
+        <p>系統管理員完成分配後，即可管理所屬大樓。</p>
       </section>
 
       <section className="card-grid" aria-label="功能入口">
