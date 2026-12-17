@@ -357,16 +357,7 @@ function SessionContent({
       {renderParcel ? (
         renderParcel(data.parcel, busy || live.checking)
       ) : (
-        <section className="panel">
-          <h2>{data.parcel.recipient_name}</h2>
-          <p>
-            {data.parcel.unit_label}・包裹 #{data.parcel.id}
-          </p>
-          <p>
-            {data.parcel.courier || "未填物流公司"}・
-            {data.parcel.tracking_number || "未填單號"}
-          </p>
-        </section>
+        <DefaultParcelCard parcel={data.parcel} />
       )}
 
       {data.receipt ? (
@@ -376,35 +367,17 @@ function SessionContent({
             title="正在重新核對簽收結果…"
           />
         ) : (
-          <section className="panel form-stack">
-            <Badge>包裹已簽收</Badge>
-            <p>簽收者：{data.receipt.picked_up_by_name}</p>
-
-            {verification &&
-              verification.status !== "completed" && (
-                <p className="muted">
-                  本頁原驗證並未完成，包裹已透過另一筆驗證簽收。
-                </p>
-              )}
-
-            <ReceiptFields receipt={data.receipt} />
-            <p className="muted">
-              簽收者是完成電子確認的帳號。
-            </p>
-          </section>
+          <ReceiptDone
+            receipt={data.receipt}
+            verification={verification}
+          />
         )
       ) : (
         <>
           {verification && (
             <section className="panel form-stack">
               <h3>
-                {verification.status === "awaiting_confirmation"
-                  ? "等待住戶確認收到"
-                  : verification.status === "expired"
-                    ? "本次驗證已過期"
-                    : verification.status === "cancelled"
-                      ? "本次驗證已取消"
-                      : "正在核對簽收紀錄"}
+                {verificationTitle(verification.status)}
               </h3>
 
               <p>驗證時間：{formatTime(verification.verified_at)}</p>
@@ -432,76 +405,33 @@ function SessionContent({
               )}
 
               {resident && waiting && (
-                <>
-                  <label className="checkbox-label">
-                    <input
-                      type="checkbox"
-                      checked={accepted}
-                      disabled={
-                        busy ||
-                        live.checking ||
-                        clockBlocked ||
-                        data.parcel.status !== "pending"
-                      }
-                      onChange={(event) =>
-                        setAcceptedVersion(
-                          event.target.checked ? version : null,
-                        )
-                      }
-                    />
-                    我已實際收到並核對這件包裹
-                  </label>
-
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    disabled={!canConfirm}
-                    onClick={() => void perform("confirm")}
-                  >
-                    {busy ? "正在核對結果…" : "確認實際收到包裹"}
-                  </button>
-                </>
+                <ConfirmReceipt
+                  accepted={accepted}
+                  checkboxDisabled={
+                    busy ||
+                    live.checking ||
+                    clockBlocked ||
+                    data.parcel.status !== "pending"
+                  }
+                  canConfirm={canConfirm}
+                  busy={busy}
+                  onAccept={(checked) =>
+                    setAcceptedVersion(checked ? version : null)
+                  }
+                  onConfirm={() => void perform("confirm")}
+                />
               )}
 
-              {showCancel && !cancelOpen && (
-                // 背景核對只用 aria-disabled 與事件守衛鎖定，避免 disabled 樣式反覆閃動。
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || clockBlocked}
-                  aria-disabled={!canCancel}
-                  onClick={() => {
-                    if (canCancel) setCancelOpen(true);
-                  }}
-                >
-                  取消本次驗證
-                </button>
-              )}
-
-              {showCancel && cancelOpen && (
-                <div className="notice notice-warning form-stack">
-                  <p>取消不代表已領取，之後須重新核對現場情況。</p>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy || clockBlocked}
-                    aria-disabled={!canCancel}
-                    onClick={() => void perform("cancel")}
-                  >
-                    確認取消驗證
-                  </button>
-                  <button
-                    type="button"
-                    className="button"
-                    disabled={busy || clockBlocked}
-                    aria-disabled={!canCancel}
-                    onClick={() => {
-                      if (canCancel) setCancelOpen(false);
-                    }}
-                  >
-                    保留驗證
-                  </button>
-                </div>
+              {showCancel && (
+                <CancelBox
+                  open={cancelOpen}
+                  busy={busy}
+                  clockBlocked={clockBlocked}
+                  canCancel={canCancel}
+                  onOpen={() => setCancelOpen(true)}
+                  onClose={() => setCancelOpen(false)}
+                  onConfirm={() => void perform("cancel")}
+                />
               )}
 
               {(verification.status === "expired" ||
@@ -533,78 +463,23 @@ function SessionContent({
           {resident &&
             data.parcel.status === "pending" &&
             (!verification || waiting) && (
-              <section className="panel form-stack pickup-code-panel">
-                <h3>取件碼</h3>
-                <p>到櫃檯向管理員提供六位數字取件碼。</p>
-
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={toggleCode}
-                >
-                  {showCode ? "隱藏取件碼" : "查看取件碼"}
-                </button>
-
-                {showCode && (
-                  <div className="pickup-code-space">
-                    <div className="pickup-code-value">
-                      {hideCodeWhileChecking || clockBlocked ? (
-                        <p role="status">正在核對，暫時隱藏取件碼。</p>
-                      ) : data.code ? (
-                        <p className="code-display">{data.code}</p>
-                      ) : (
-                        <p>目前沒有可顯示的取件碼，請重新查詢。</p>
-                      )}
-                    </div>
-                    <div className="pickup-code-copy">
-                      {!hideCodeWhileChecking && !clockBlocked && data.code && (
-                        <button
-                          type="button"
-                          className="button"
-                          // 背景查詢保留外觀與焦點；copyCode 仍會阻擋查詢中的複製。
-                          disabled={busy}
-                          aria-disabled={live.checking || busy}
-                          onClick={() => void copyCode()}
-                        >
-                          複製取件碼
-                        </button>
-                      )}
-                    </div>
-                    <p className="muted pickup-code-feedback" role="status">
-                      {!hideCodeWhileChecking && !clockBlocked && data.code ? copyMessage : ""}
-                    </p>
-                  </div>
-                )}
-
-                {!verification && (
-                  <p className="muted">
-                    管理員驗碼後，此處會顯示確認收到的操作。
-                  </p>
-                )}
-              </section>
+              <PickupCodePanel
+                code={data.code}
+                hasVerification={verification !== null}
+                showCode={showCode}
+                busy={busy}
+                checking={live.checking}
+                hidden={hideCodeWhileChecking || clockBlocked}
+                copyMessage={copyMessage}
+                onToggle={toggleCode}
+                onCopy={() => void copyCode()}
+              />
             )}
 
           {manager &&
             verificationId === undefined &&
             data.parcel.status === "pending" && (
-              <section className="panel form-stack">
-                {data.parcel.active_verification_id !== null ? (
-                  <>
-                    <Badge tone="amber">有進行中的取件驗證</Badge>
-                    <Link
-                      className="button"
-                      href={`/pickup?verification=${data.parcel.active_verification_id}`}
-                    >
-                      查看驗證進度（僅經手管理員）
-                    </Link>
-                  </>
-                ) : (
-                  <Link className="button" href="/pickup">
-                    前往輸入住戶提供的取件碼
-                  </Link>
-                )}
-              </section>
+              <ManagerPickupLinks parcel={data.parcel} />
             )}
 
           {data.parcel.status !== "pending" && (
@@ -639,6 +514,254 @@ function SessionContent({
             最後仍由住戶本人確認收到。
           </p>
         </>
+      )}
+    </section>
+  );
+}
+
+// 驗證狀態對應的標題文字。
+function verificationTitle(status: string) {
+  if (status === "awaiting_confirmation") return "等待住戶確認收到";
+  if (status === "expired") return "本次驗證已過期";
+  if (status === "cancelled") return "本次驗證已取消";
+  return "正在核對簽收紀錄";
+}
+
+// 沒有外部傳入 renderParcel 時，預設顯示的包裹摘要。
+function DefaultParcelCard({ parcel }: { parcel: Parcel }) {
+  return (
+    <section className="panel">
+      <h2>{parcel.recipient_name}</h2>
+      <p>{parcel.unit_label}・包裹 #{parcel.id}</p>
+      <p>
+        {parcel.courier || "未填物流公司"}・
+        {parcel.tracking_number || "未填單號"}
+      </p>
+    </section>
+  );
+}
+
+// 包裹已簽收時顯示的簽收結果。
+function ReceiptDone({
+  receipt,
+  verification,
+}: {
+  receipt: NonNullable<PickupSnapshot["receipt"]>;
+  verification: PickupSnapshot["verification"];
+}) {
+  return (
+    <section className="panel form-stack">
+      <Badge>包裹已簽收</Badge>
+      <p>簽收者：{receipt.picked_up_by_name}</p>
+
+      {verification && verification.status !== "completed" && (
+        <p className="muted">
+          本頁原驗證並未完成，包裹已透過另一筆驗證簽收。
+        </p>
+      )}
+
+      <ReceiptFields receipt={receipt} />
+      <p className="muted">簽收者是完成電子確認的帳號。</p>
+    </section>
+  );
+}
+
+// 住戶確認區：先勾選「已實際收到」，才能按確認按鈕。
+function ConfirmReceipt({
+  accepted,
+  checkboxDisabled,
+  canConfirm,
+  busy,
+  onAccept,
+  onConfirm,
+}: {
+  accepted: boolean;
+  checkboxDisabled: boolean;
+  canConfirm: boolean;
+  busy: boolean;
+  onAccept: (checked: boolean) => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <>
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          checked={accepted}
+          disabled={checkboxDisabled}
+          onChange={(event) => onAccept(event.target.checked)}
+        />
+        我已實際收到並核對這件包裹
+      </label>
+
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={!canConfirm}
+        onClick={onConfirm}
+      >
+        {busy ? "正在核對結果…" : "確認實際收到包裹"}
+      </button>
+    </>
+  );
+}
+
+// 管理員取消驗證：先按「取消本次驗證」，再二次確認。
+function CancelBox({
+  open,
+  busy,
+  clockBlocked,
+  canCancel,
+  onOpen,
+  onClose,
+  onConfirm,
+}: {
+  open: boolean;
+  busy: boolean;
+  clockBlocked: boolean;
+  canCancel: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  if (!open) {
+    return (
+      // 背景核對只用 aria-disabled 與事件守衛鎖定，避免 disabled 樣式反覆閃動。
+      <button
+        type="button"
+        className="button"
+        disabled={busy || clockBlocked}
+        aria-disabled={!canCancel}
+        onClick={() => {
+          if (canCancel) onOpen();
+        }}
+      >
+        取消本次驗證
+      </button>
+    );
+  }
+
+  return (
+    <div className="notice notice-warning form-stack">
+      <p>取消不代表已領取，之後須重新核對現場情況。</p>
+      <button
+        type="button"
+        className="button"
+        disabled={busy || clockBlocked}
+        aria-disabled={!canCancel}
+        onClick={onConfirm}
+      >
+        確認取消驗證
+      </button>
+      <button
+        type="button"
+        className="button"
+        disabled={busy || clockBlocked}
+        aria-disabled={!canCancel}
+        onClick={() => {
+          if (canCancel) onClose();
+        }}
+      >
+        保留驗證
+      </button>
+    </div>
+  );
+}
+
+// 住戶查看與複製六位數取件碼的區塊。
+function PickupCodePanel({
+  code,
+  hasVerification,
+  showCode,
+  busy,
+  checking,
+  hidden,
+  copyMessage,
+  onToggle,
+  onCopy,
+}: {
+  code: string | null | undefined;
+  hasVerification: boolean;
+  showCode: boolean;
+  busy: boolean;
+  checking: boolean;
+  hidden: boolean;
+  copyMessage: string;
+  onToggle: () => void;
+  onCopy: () => void;
+}) {
+  return (
+    <section className="panel form-stack pickup-code-panel">
+      <h3>取件碼</h3>
+      <p>到櫃檯向管理員提供六位數字取件碼。</p>
+
+      <button
+        type="button"
+        className="button"
+        disabled={busy}
+        onClick={onToggle}
+      >
+        {showCode ? "隱藏取件碼" : "查看取件碼"}
+      </button>
+
+      {showCode && (
+        <div className="pickup-code-space">
+          <div className="pickup-code-value">
+            {hidden ? (
+              <p role="status">正在核對，暫時隱藏取件碼。</p>
+            ) : code ? (
+              <p className="code-display">{code}</p>
+            ) : (
+              <p>目前沒有可顯示的取件碼，請重新查詢。</p>
+            )}
+          </div>
+          <div className="pickup-code-copy">
+            {!hidden && code && (
+              <button
+                type="button"
+                className="button"
+                // 背景查詢保留外觀與焦點；copyCode 仍會阻擋查詢中的複製。
+                disabled={busy}
+                aria-disabled={checking || busy}
+                onClick={onCopy}
+              >
+                複製取件碼
+              </button>
+            )}
+          </div>
+          <p className="muted pickup-code-feedback" role="status">
+            {!hidden && code ? copyMessage : ""}
+          </p>
+        </div>
+      )}
+
+      {!hasVerification && (
+        <p className="muted">
+          管理員驗碼後，此處會顯示確認收到的操作。
+        </p>
+      )}
+    </section>
+  );
+}
+
+// 管理員在包裹頁看到的入口：查看進行中的驗證，或前往輸入取件碼。
+function ManagerPickupLinks({ parcel }: { parcel: Parcel }) {
+  return (
+    <section className="panel form-stack">
+      {parcel.active_verification_id !== null ? (
+        <>
+          <Badge tone="amber">有進行中的取件驗證</Badge>
+          <Link
+            className="button"
+            href={`/pickup?verification=${parcel.active_verification_id}`}
+          >
+            查看驗證進度（僅經手管理員）
+          </Link>
+        </>
+      ) : (
+        <Link className="button" href="/pickup">
+          前往輸入住戶提供的取件碼
+        </Link>
       )}
     </section>
   );
