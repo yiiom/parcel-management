@@ -395,64 +395,17 @@ function ExceptionForm({
       {message && <p className="notice" role="status">{message}</p>}
       {error && <RequestError error={error} />}
 
-      <section className="panel form-stack">
-        <ParcelSummary parcel={parcel} />
-
-        <dl className="detail-grid">
-          <dt>存放位置</dt>
-          <dd>{parcel.storage_location || "未填寫"}</dd>
-          <dt>包裹備註</dt>
-          <dd>{parcel.note || "無"}</dd>
-          <dt>入住狀態</dt>
-          <dd>
-            {occupancy.ended_at
-              ? `已結束：${formatTime(occupancy.ended_at)}`
-              : "目前有效"}
-          </dd>
-          <dt>最近異常原因</dt>
-          <dd>{parcel.exception_reason || "尚無異常紀錄"}</dd>
-          <dt>異常時間</dt>
-          <dd>{formatTime(parcel.exception_reported_at)}</dd>
-          <dt>異常登記者</dt>
-          <dd>
-            {parcel.exception_reported_by === null
-              ? "—"
-              : `帳號 #${parcel.exception_reported_by}`}
-          </dd>
-          <dt>最近處理結果</dt>
-          <dd>{parcel.resolution_note || "尚無處理結果"}</dd>
-          <dt>處理時間</dt>
-          <dd>{formatTime(parcel.resolved_at)}</dd>
-          <dt>處理者</dt>
-          <dd>
-            {parcel.resolved_by === null
-              ? "—"
-              : `帳號 #${parcel.resolved_by}`}
-          </dd>
-          <dt>資料更新時間</dt>
-          <dd>{formatTime(parcel.updated_at)}</dd>
-        </dl>
-      </section>
+      <ExceptionDetails parcel={parcel} occupancy={occupancy} />
 
       {uncertain && (
-        <section className="notice notice-warning form-stack">
-          <p>
-            上次寫入結果曾無法確認。請核對上方最新原因、
-            處理結果、狀態及時間，確認是否仍需要重新操作。
-          </p>
-          <label className="checkbox-label">
-            <input
-              type="checkbox"
-              checked={uncertainReviewed}
-              disabled={busy}
-              onChange={(event) => {
-                setUncertainReviewed(event.target.checked);
-                setConfirmation(null);
-              }}
-            />
-            我已核對目前資料，仍需要執行接下來選擇的操作
-          </label>
-        </section>
+        <UncertainReview
+          busy={busy}
+          checked={uncertainReviewed}
+          onChange={(checked) => {
+            setUncertainReviewed(checked);
+            setConfirmation(null);
+          }}
+        />
       )}
 
       {!editable ? (
@@ -477,42 +430,13 @@ function ExceptionForm({
             </p>
           )}
 
-          <div className="actions">
-            <button
-              type="button"
-              className="button"
-              disabled={busy}
-              aria-pressed={action === "report"}
-              onClick={() => choose("report")}
-            >
-              {parcel.status === "exception"
-                ? "更新最近一次異常"
-                : "登記異常"}
-            </button>
-
-            {parcel.status === "exception" && (
-              <>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy || occupancy.ended_at !== null}
-                  aria-pressed={action === "pending"}
-                  onClick={() => choose("pending")}
-                >
-                  恢復待領
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  aria-pressed={action === "returned"}
-                  onClick={() => choose("returned")}
-                >
-                  記錄實際退回物流
-                </button>
-              </>
-            )}
-          </div>
+          <ActionButtons
+            parcel={parcel}
+            occupancy={occupancy}
+            action={action}
+            busy={busy}
+            onChoose={choose}
+          />
 
           {action && canPerform(context, action) && (
             <form onSubmit={prepare} className="form-stack">
@@ -557,63 +481,218 @@ function ExceptionForm({
           )}
 
           {confirmation && (
-            <section className="notice notice-warning form-stack">
-              <h2>確認本次操作</h2>
-
-              <p>
-                {confirmation.action === "report"
-                  ? "將此包裹標為異常、取消未完成驗證，並清空前次處理結果；只保留本次異常原因。"
-                  : confirmation.action === "pending"
-                    ? "將恢復待領並更換取件碼；原驗證不能繼續使用，最後仍須由住戶確認收到。"
-                    : "確認包裹已實際退回物流後，才記錄為已退回；之後不能再領取。"}
-              </p>
-
-              <p style={{ whiteSpace: "pre-wrap" }}>
-                {confirmation.text}
-              </p>
-
-              {confirmation.action === "returned" && (
-                <label className="checkbox-label">
-                  <input
-                    type="checkbox"
-                    checked={returnedChecked}
-                    disabled={busy}
-                    onChange={(event) =>
-                      setReturnedChecked(event.target.checked)
-                    }
-                  />
-                  我已確認包裹實際退回物流
-                </label>
-              )}
-
-              <div className="actions">
-                <button
-                  type="button"
-                  className="button button-primary"
-                  disabled={
-                    busy ||
-                    (
-                      confirmation.action === "returned" &&
-                      !returnedChecked
-                    )
-                  }
-                  onClick={() => void commit()}
-                >
-                  {busy ? "正在核對及送出…" : "確認送出"}
-                </button>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={busy}
-                  onClick={() => setConfirmation(null)}
-                >
-                  返回修改
-                </button>
-              </div>
-            </section>
+            <ConfirmationPanel
+              confirmation={confirmation}
+              busy={busy}
+              returnedChecked={returnedChecked}
+              onReturnedChecked={setReturnedChecked}
+              onCommit={() => void commit()}
+              onBack={() => setConfirmation(null)}
+            />
           )}
         </section>
       )}
+    </section>
+  );
+}
+
+// 包裹與異常的詳細資料；全部只讀，不含任何操作。
+function ExceptionDetails({
+  parcel,
+  occupancy,
+}: {
+  parcel: ExceptionContext["parcel"];
+  occupancy: ExceptionContext["occupancy"];
+}) {
+  return (
+    <section className="panel form-stack">
+      <ParcelSummary parcel={parcel} />
+
+      <dl className="detail-grid">
+        <dt>存放位置</dt>
+        <dd>{parcel.storage_location || "未填寫"}</dd>
+        <dt>包裹備註</dt>
+        <dd>{parcel.note || "無"}</dd>
+        <dt>入住狀態</dt>
+        <dd>
+          {occupancy.ended_at
+            ? `已結束：${formatTime(occupancy.ended_at)}`
+            : "目前有效"}
+        </dd>
+        <dt>最近異常原因</dt>
+        <dd>{parcel.exception_reason || "尚無異常紀錄"}</dd>
+        <dt>異常時間</dt>
+        <dd>{formatTime(parcel.exception_reported_at)}</dd>
+        <dt>異常登記者</dt>
+        <dd>
+          {parcel.exception_reported_by === null
+            ? "—"
+            : `帳號 #${parcel.exception_reported_by}`}
+        </dd>
+        <dt>最近處理結果</dt>
+        <dd>{parcel.resolution_note || "尚無處理結果"}</dd>
+        <dt>處理時間</dt>
+        <dd>{formatTime(parcel.resolved_at)}</dd>
+        <dt>處理者</dt>
+        <dd>
+          {parcel.resolved_by === null
+            ? "—"
+            : `帳號 #${parcel.resolved_by}`}
+        </dd>
+        <dt>資料更新時間</dt>
+        <dd>{formatTime(parcel.updated_at)}</dd>
+      </dl>
+    </section>
+  );
+}
+
+// 上次寫入結果不明時，要求先核對資料並勾選，才能再操作。
+function UncertainReview({
+  busy,
+  checked,
+  onChange,
+}: {
+  busy: boolean;
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <section className="notice notice-warning form-stack">
+      <p>
+        上次寫入結果曾無法確認。請核對上方最新原因、
+        處理結果、狀態及時間，確認是否仍需要重新操作。
+      </p>
+      <label className="checkbox-label">
+        <input
+          type="checkbox"
+          checked={checked}
+          disabled={busy}
+          onChange={(event) => onChange(event.target.checked)}
+        />
+        我已核對目前資料，仍需要執行接下來選擇的操作
+      </label>
+    </section>
+  );
+}
+
+// 「登記異常／恢復待領／記錄實際退回物流」三個選擇按鈕。
+function ActionButtons({
+  parcel,
+  occupancy,
+  action,
+  busy,
+  onChoose,
+}: {
+  parcel: ExceptionContext["parcel"];
+  occupancy: ExceptionContext["occupancy"];
+  action: Action;
+  busy: boolean;
+  onChoose: (next: Action) => void;
+}) {
+  return (
+    <div className="actions">
+      <button
+        type="button"
+        className="button"
+        disabled={busy}
+        aria-pressed={action === "report"}
+        onClick={() => onChoose("report")}
+      >
+        {parcel.status === "exception"
+          ? "更新最近一次異常"
+          : "登記異常"}
+      </button>
+
+      {parcel.status === "exception" && (
+        <>
+          <button
+            type="button"
+            className="button"
+            disabled={busy || occupancy.ended_at !== null}
+            aria-pressed={action === "pending"}
+            onClick={() => onChoose("pending")}
+          >
+            恢復待領
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={busy}
+            aria-pressed={action === "returned"}
+            onClick={() => onChoose("returned")}
+          >
+            記錄實際退回物流
+          </button>
+        </>
+      )}
+    </div>
+  );
+}
+
+// 送出前的最後確認區；「退回」還要勾選已確認實際退回物流。
+function ConfirmationPanel({
+  confirmation,
+  busy,
+  returnedChecked,
+  onReturnedChecked,
+  onCommit,
+  onBack,
+}: {
+  confirmation: Confirmation;
+  busy: boolean;
+  returnedChecked: boolean;
+  onReturnedChecked: (checked: boolean) => void;
+  onCommit: () => void;
+  onBack: () => void;
+}) {
+  const needsCheck = confirmation.action === "returned";
+
+  return (
+    <section className="notice notice-warning form-stack">
+      <h2>確認本次操作</h2>
+
+      <p>
+        {confirmation.action === "report"
+          ? "將此包裹標為異常、取消未完成驗證，並清空前次處理結果；只保留本次異常原因。"
+          : confirmation.action === "pending"
+            ? "將恢復待領並更換取件碼；原驗證不能繼續使用，最後仍須由住戶確認收到。"
+            : "確認包裹已實際退回物流後，才記錄為已退回；之後不能再領取。"}
+      </p>
+
+      <p style={{ whiteSpace: "pre-wrap" }}>
+        {confirmation.text}
+      </p>
+
+      {needsCheck && (
+        <label className="checkbox-label">
+          <input
+            type="checkbox"
+            checked={returnedChecked}
+            disabled={busy}
+            onChange={(event) => onReturnedChecked(event.target.checked)}
+          />
+          我已確認包裹實際退回物流
+        </label>
+      )}
+
+      <div className="actions">
+        <button
+          type="button"
+          className="button button-primary"
+          disabled={busy || (needsCheck && !returnedChecked)}
+          onClick={onCommit}
+        >
+          {busy ? "正在核對及送出…" : "確認送出"}
+        </button>
+        <button
+          type="button"
+          className="button"
+          disabled={busy}
+          onClick={onBack}
+        >
+          返回修改
+        </button>
+      </div>
     </section>
   );
 }
