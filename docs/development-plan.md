@@ -231,6 +231,7 @@
 - 步驟 5B 戶別頁與大樓資料頁（拆小元件，不改流程與畫面）：`buildings/[buildingId]/units/page.tsx` 拆出 `UnitTable`，並把「新增戶別」與「修改戶別」兩個幾乎相同的對話框合成共用的 `UnitFormModal`（393→459 行，因小元件需寫參數說明）；`buildings/[buildingId]/page.tsx` 拆出 `DeleteBuildingModal`（324→355 行）。載入、驗證、送出、403/404 處理與刪除鎖定等邏輯原封不動。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（戶別列表、新增、修改、換頁；大樓資料修改與刪除）。
 - 步驟 5C 異常處理頁（拆小元件，不改流程與畫面）：`exceptions/workspace.tsx` 拆出 `ExceptionDetails`、`UncertainReview`、`ActionButtons`、`ConfirmationPanel`（619→698 行，因小元件需寫參數說明；主函式畫面部分明顯變短）。準備確認、送出前再核對、結果不明時禁止直接重送、鎖定（lockRef）等邏輯原封不動。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（登記異常、更新異常、恢復待領、記錄退回物流、入住已結束時的限制）。
 - 步驟 5D 取件流程（拆小畫面元件，邏輯不動）：`pickups/session.tsx` 拆出 `DefaultParcelCard`、`ReceiptDone`、`ConfirmReceipt`、`CancelBox`、`PickupCodePanel`、`ManagerPickupLinks` 與 `verificationTitle`（645→768 行，因小元件需寫參數說明；主函式由約 650 行縮短）。只搬移畫面區塊並以參數傳入；寫入前再讀一次、版本比對、鎖（actionLockRef）、結果不明時先查詢不自動重送、輪詢暫停等邏輯一行未動。`eslint`、`tsc --noEmit`、`npm run build` 通過。**使用者瀏覽器確認尚待完成**（住戶查看／複製取件碼、勾選並確認收到；管理員驗碼後查看進度、取消驗證；過期或取消後重新查詢；已簽收畫面）。
+- 步驟 6 全域樣式盤點與清理（先只刪確定沒用到的）：盤點 `globals.css`（2436 行、195 個樣式名稱、無重複定義的選擇器）；`badge-*`、`state-error`、`landing-phone-sm` 由程式動態組名稱（`badge-${tone}`、`state-${kind}`、`landing-phone-${size}`），確認仍在使用而保留。刪除經全專案 `src` 搜尋確認完全沒被引用的 `.grow`、`.list-row`（含手機斷點內的規則）、`.demo-banner`、`.preview-tools`，共 70 行（2436→2366 行）。未拆檔、未改其他規則。`npm run build` 通過。**使用者瀏覽器確認尚待完成**（確認各頁外觀沒變）。
 
 ### 2026-10-15 D-26 DB／後端交付
 
