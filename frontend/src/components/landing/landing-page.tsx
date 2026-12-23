@@ -2,6 +2,8 @@ import Link from "next/link";
 import FeatureScroll from "./feature-scroll";
 import { Icon, icons } from "./icons";
 import PhoneFrame from "./phone-frame";
+// 首頁專用樣式（原本在 globals.css 最後面），class 都以 landing- 開頭。
+import "./landing.css";
 
 const steps = [
   { title: "管理員登記", text: "包裹到達後登記收件人與存放位置，系統產生取件碼。" },
